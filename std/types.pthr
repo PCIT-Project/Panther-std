@@ -176,6 +176,32 @@ func getIntegerTypeID = <{WIDTH: UI32, IS_UNSIGNED: Bool}> () -> TypeID {
 	return @_getIntegerTypeID<{WIDTH, IS_UNSIGNED}>();
 }
 
+func asUnsignedTypeID = <{T: Type}> () -> TypeID {
+	when(isSignedIntegral<{T}>()){
+		return @_getIntegerTypeID<{(numBits<{T, false}>() as UI32), true}>();
+
+	}else when(isUnsignedIntegral<{T}>()){
+		return id<{T}>();
+
+	}else{
+		@comptimeError("`T` must be integral");
+	}
+}
+
+func asSignedTypeID = <{T: Type}> () #ct -> TypeID {
+	when(isUnsignedIntegral<{T}>()){
+		return @_getIntegerTypeID<{(numBits<{T, false}>() as UI32), false}>();
+
+	}else when(isUnsignedIntegral<{T}>()){
+		return id<{T}>();
+
+	}else{
+		@comptimeError("`T` must be integral");
+	}
+}
+
+
+
 
 func getShiftValueTypeID = <{T: Type}> () -> TypeID {
 	def NUM: UI32 = std.bitWidth(@_numBits<{T, false}>()) as UI32 - 1;

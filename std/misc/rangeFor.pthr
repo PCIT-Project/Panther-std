@@ -28,45 +28,57 @@ func rangeFor = <{T: Type}> (num_elements: T) -> RangeForIter<{T}> {
 }
 func rangeFor = (first: $T, last: T, stride: T = 1 as T) -> RangeForIter<{T}> {
 	std.debug.assert(
-		first <= last, "First must be less than or equal to last - did you mean `std.reverseRangeFor` instead?"
+		first <= last,
+		"`std.rangeFor` - First must be less than or equal to last - did you mean `std.reverseRangeFor` instead?"
 	);
+	std.debug.assert(stride != 0 as T, "`std.rangeFor` - Stride cannot be 0");
 
 	return new RangeForIter<{T}>(first, last, stride);
 }
 func rangeFor = <{T: Type}> (first: T, last: T, stride: T = 1 as T) -> RangeForIter<{T}> {
 	std.debug.assert(
-		first <= last, "First must be less than or equal to last - did you mean `std.reverseRangeFor` instead?"
+		first <= last,
+		"`std.rangeFor` - First must be less than or equal to last - did you mean `std.reverseRangeFor` instead?"
 	);
+	std.debug.assert(stride != 0 as T, "`std.rangeFor` - Stride cannot be 0");
 
 	return new RangeForIter<{T}>(first, last, stride);
 }
 
 
-func reverseRangeFor = (first: $T) -> ReverseRangeForIter<{T}> {
-	if(first != 0){
-		return new ReverseRangeForIter<{T}>(first, 0, 1);
-	}else{
-		return new ReverseRangeForIter<{T}>(first, 0, 1);
-	}
+func reverseRangeFor = (num_elements: $T) -> ReverseRangeForIter<{T}> {
+	return new ReverseRangeForIter<{T}>(num_elements - 1, 0, 1);
 }
-func reverseRangeFor = <{T: Type}> (first: T) -> ReverseRangeForIter<{T}> {
-	if(first != 0){
-		return new ReverseRangeForIter<{T}>(first, 0, 1);
-	}else{
-		return new ReverseRangeForIter<{T}>(first, 0, 1);
-	}
+func reverseRangeFor = <{T: Type}> (num_elements: T) -> ReverseRangeForIter<{T}> {
+	return new ReverseRangeForIter<{T}>(num_elements - 1, 0, 1);
 }
 func reverseRangeFor = (first: $T, last: T, stride: T = 1 as T) -> ReverseRangeForIter<{T}> {
 	std.debug.assert(
-		first >= last, "First must be greater than or equal to last - did you mean `std.rangeFor` instead?"
+		first >= last,
+		"`std.reverseRangeFor` - First must be greater than or equal to last - did you mean `std.rangeFor` instead?"
 	);
+	std.debug.assert(stride != 0 as T, "`std.reverseRangeFor` - Stride cannot be 0");
+	when(std.types.isUnsignedIntegral<{T}>()){
+		def MAX_VALUE: T = std.types.max<{type(std.types.asSignedTypeID<{T}>())}>() as T;
+
+		std.debug.assert(first <= MAX_VALUE, "`std.reverseRangeFor` - First is too large");
+		std.debug.assert(last <= MAX_VALUE, "`std.reverseRangeFor` - last is too large");
+	}
 
 	return new ReverseRangeForIter<{T}>(first, last, stride);
 }
 func reverseRangeFor = <{T: Type}> (first: T, last: T, stride: T = 1 as T) -> ReverseRangeForIter<{T}> {
 	std.debug.assert(
-		first >= last, "First must be greater than or equal to last - did you mean `std.rangeFor` instead?"
+		first >= last,
+		"`std.reverseRangeFor` - First must be greater than or equal to last - did you mean `std.rangeFor` instead?"
 	);
+	std.debug.assert(stride != 0 as T, "`std.reverseRangeFor` - Stride cannot be 0");
+	when(std.types.isUnsignedIntegral<{T}>()){
+		def MAX_VALUE: T = std.types.max<{type(std.types.asSignedTypeID<{T}>())}>() as T;
+
+		std.debug.assert(first <= MAX_VALUE, "`std.reverseRangeFor` - First is too large");
+		std.debug.assert(last <= MAX_VALUE, "`std.reverseRangeFor` - last is too large");
+	}
 
 	return new ReverseRangeForIter<{T}>(first, last, stride);
 }
@@ -75,6 +87,7 @@ func reverseRangeFor = <{T: Type}> (first: T, last: T, stride: T = 1 as T) -> Re
 
 
 type RangeForIter = struct <{T: Type}>
+	#private
 	#comptimeAssert(std.types.isIntegral<{T}>() || std.types.isFloatingPoint<{T}>(), "Invalid `T`")
 {
 	func new = (first: T, last: T, stride: T) -> (output: This) {
@@ -94,8 +107,8 @@ type RangeForIter = struct <{T: Type}>
 		}
 
 		func next = (this mut) -> Void {
-			std.debug.assert(this.atEnd() == false, "Already at end");
-			this.current += 1;
+			std.debug.assert(this.atEnd() == false, "`std.RangeForIter` - Already at end");
+			this.current += this.stride;
 		}
 
 
@@ -159,8 +172,16 @@ type RangeForIter = struct <{T: Type}>
 
 
 type ReverseRangeForIter = struct <{T: Type}>
+	#private
 	#comptimeAssert(std.types.isIntegral<{T}>() || std.types.isFloatingPoint<{T}>(), "Invalid `T`")
 {
+	when(std.types.isIntegral<{T}>()){
+		type OperationType = alias type(std.types.asSignedTypeID<{T}>());
+	}else{
+		type OperationType = alias T;
+	}
+
+
 	func new = (first: T, last: T, stride: T) -> (output: This) {
 		output.first  = copy first;
 		output.last   = copy last;
@@ -171,24 +192,24 @@ type ReverseRangeForIter = struct <{T: Type}>
 
 	type Iter = struct {
 		func new = (first: T, last: T, stride: T) -> (output: Iter) {
-			output.current = copy first;
-			output.last    = copy last;
-			output.stride  = copy stride;
+			output.current = copy first as OperationType;
+			output.last    = copy last as OperationType;
+			output.stride  = copy stride as OperationType;
 			return...;
 		}
 
 		func next = (this mut) -> Void {
-			std.debug.assert(this.atEnd() == false, "Already at end");
-			this.current -= 1;
+			std.debug.assert(this.atEnd() == false, "`std.ReverseRangeForIter` - Already at end");
+			this.current -= this.stride;
 		}
 
 
 		func get = (this) -> T* {
-			return &this.current;
+			return unsafe{std.bitCast<{T*}>(&this.current)}; // relies on two's-compliment
 		}
 
 		func atEnd = (this) -> Bool {
-			return this.current <= this.last;
+			return this.current < this.last;
 		}
 
 
@@ -211,9 +232,10 @@ type ReverseRangeForIter = struct <{T: Type}>
 		}
 
 
-		var current: T #private;
-		const last: T #private;
-		const stride: T #private;
+		var current: OperationType #private;
+		const last: OperationType #private;
+		const stride: OperationType #private;
+		var wrapped: Bool #private = false;
 	}
 
 

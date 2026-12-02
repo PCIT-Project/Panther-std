@@ -90,7 +90,11 @@ func write = (writer: std.Writer<{$$}> mut, byte: Byte, format_info: [Char:*] = 
 		}
 	};
 
-	write_integral_detail<{I32, 16, true}>(writer, char as I32);
+	if(is_capital){
+		write_integral_detail<{UI8, 16, true}>(writer, byte as UI8);
+	}else{
+		write_integral_detail<{UI8, 16, false}>(writer, byte as UI8);
+	}
 }
 
 

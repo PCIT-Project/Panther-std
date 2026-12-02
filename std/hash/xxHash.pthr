@@ -1,0 +1,382 @@
+////////////////////////////////////////////////////////////////////////////////////
+//                                                                                //
+// Part of Panther-STD, under the BSD 1-Clause License with PCIT Exceptions.      //
+// You may not use this file except in compliance with the License.               //
+// See `https://github.com/PCIT-Project/Panther-std/blob/main/LICENSE`for info.   //
+//                                                                                //
+////////////////////////////////////////////////////////////////////////////////////
+
+
+//////////////////////////////////////////////////////////////////////
+//                                                                  //
+// This is based on the xxHash algorithm (secifically XXH3)         //
+//                                                                  //
+// (under BSD 2-Clause License)                                     //
+// https://github.com/Cyan4973/xxHash/blob/dev/doc/xxhash_spec.md   //
+// https://github.com/Cyan4973/xxHash/blob/dev/xxhash.h             //
+//                                                                  //
+//////////////////////////////////////////////////////////////////////
+
+
+@setModuleName("std.hash");
+
+def std #private = @import("std");
+
+
+def PRIME32_1: UI64 #private = 0x9E3779B1;
+def PRIME32_2: UI64 #private = 0x85EBCA77;
+def PRIME32_3: UI64 #private = 0xC2B2AE3D;
+def PRIME64_1: UI64 #private = 0x9E3779B185EBCA87;
+def PRIME64_2: UI64 #private = 0xC2B2AE3D27D4EB4F;
+def PRIME64_3: UI64 #private = 0x165667B19E3779F9;
+def PRIME64_4: UI64 #private = 0x85EBCA77C2B2AE63;
+def PRIME64_5: UI64 #private = 0x27D4EB2F165667C5;
+def PRIME_MX1: UI64 #private = 0x165667919E3779F9;
+def PRIME_MX2: UI64 #private = 0x9FB21C651E98DF25;
+
+
+def SECRET_SIZE_MIN: USize = 136;
+
+const default_secret #private = new [Byte:192][
+	0xb8, 0xfe, 0x6c, 0x39, 0x23, 0xa4, 0x4b, 0xbe, 0x7c, 0x01, 0x81, 0x2c, 0xf7, 0x21, 0xad, 0x1c,
+	0xde, 0xd4, 0x6d, 0xe9, 0x83, 0x90, 0x97, 0xdb, 0x72, 0x40, 0xa4, 0xa4, 0xb7, 0xb3, 0x67, 0x1f,
+	0xcb, 0x79, 0xe6, 0x4e, 0xcc, 0xc0, 0xe5, 0x78, 0x82, 0x5a, 0xd0, 0x7d, 0xcc, 0xff, 0x72, 0x21,
+	0xb8, 0x08, 0x46, 0x74, 0xf7, 0x43, 0x24, 0x8e, 0xe0, 0x35, 0x90, 0xe6, 0x81, 0x3a, 0x26, 0x4c,
+	0x3c, 0x28, 0x52, 0xbb, 0x91, 0xc3, 0x00, 0xcb, 0x88, 0xd0, 0x65, 0x8b, 0x1b, 0x53, 0x2e, 0xa3,
+	0x71, 0x64, 0x48, 0x97, 0xa2, 0x0d, 0xf9, 0x4e, 0x38, 0x19, 0xef, 0x46, 0xa9, 0xde, 0xac, 0xd8,
+	0xa8, 0xfa, 0x76, 0x3f, 0xe3, 0x9c, 0x34, 0x3f, 0xf9, 0xdc, 0xbb, 0xc7, 0xc7, 0x0b, 0x4f, 0x1d,
+	0x8a, 0x51, 0xe0, 0x4b, 0xcd, 0xb4, 0x59, 0x31, 0xc8, 0x9f, 0x7e, 0xc9, 0xd9, 0x78, 0x73, 0x64,
+	0xea, 0xc5, 0xac, 0x83, 0x34, 0xd3, 0xeb, 0xc3, 0xc5, 0x81, 0xa0, 0xff, 0xfa, 0x13, 0x63, 0xeb,
+	0x17, 0x0d, 0xdd, 0x51, 0xb7, 0xf0, 0xda, 0x49, 0xd3, 0x16, 0x55, 0x26, 0x29, 0xd4, 0x68, 0x9e,
+	0x2b, 0x16, 0xbe, 0x58, 0x7d, 0x47, 0xa1, 0xfc, 0x8f, 0xf8, 0xb8, 0xd1, 0x7a, 0xd0, 0x31, 0xce,
+	0x45, 0xcb, 0x3a, 0x8f, 0x95, 0x16, 0x04, 0x28, 0xaf, 0xd7, 0xfb, 0xca, 0xbb, 0x4b, 0x40, 0x7e,
+];
+
+def DEFAULT_SEED: UI64 #private = 0;
+
+func derive_secret = (seed: UI64) #private -> (output: [Byte:192]) {
+	output = copy default_secret;
+
+	var output_64 = new [UI64:*mut(24)](unsafe{std.bitCast<{UI64*mut}>(output.data())});
+	for(std.rangeFor(12 as USize)) [_; i: USize] {
+		output_64[i*2].* +%= seed;
+		output_64[i*2 + 1].* -%= seed;
+	}
+
+	return...;
+}
+
+
+
+
+func avalanche = (hash_in: UI64) #private -> UI64 {
+	var value = hash_in ^ (hash_in >> 37);
+	value *%= PRIME_MX1;
+	value ^= (value >> 32);
+	return move value;
+}
+
+func avalanche_XXH64 = (hash_in: UI64) #private -> UI64 {
+	var value = hash_in ^ (hash_in >> 33);
+	value *%= PRIME64_2;
+	value ^= value >> 29;
+	value *%= PRIME64_3;
+	value ^= value >> 32;
+	return move value;
+}
+
+func XXH3_rrmxmx = (hash_in: UI64, length: UI64) #private -> UI64 {
+	var value = std.bit.rotl(hash_in, 49) ^ std.bit.rotl(hash_in, 24);
+	value *%= PRIME_MX2;
+	value ^= (value >> 35) + length;
+	value *%= PRIME_MX2;
+	value ^= value >> 28;
+	return move value;
+}
+
+
+
+
+func lower_half = (num: UI64) -> UI32 {
+	return num as UI32;
+}
+func upper_half = (num: UI64) -> UI32 {
+	return (num >> 32) as UI32;
+}
+
+func lower_half = (num: UI128) #private -> UI64 {
+	return num as UI64;
+}
+
+func upper_half = (num: UI128) #private -> UI64 {
+	return (num >> 64) as UI64;
+}
+
+func subarray_as_UI64 = <{SIZE: USize}>(ptr: Byte*) #private #unsafe -> [UI64:*(SIZE)] {
+	return new [UI64:*(SIZE)](unsafe{std.bitCast<{UI64*}>(ptr)});
+}
+
+
+///////////////////////////////////
+// small
+
+
+func xxh3Hash64_empty = (seed: UI64, secret: [Byte:*]) #private -> UI64 {
+	const secret_words: [UI64:*(2)] = unsafe{subarray_as_UI64<{2}>(secret[56])};
+	return avalanche_XXH64(seed ^ secret_words[0].* ^ secret_words[1].*);
+}
+
+func xxh3Hash64_1to3 = (input: [Byte:*], seed: UI64, secret: [Byte:*]) -> UI64 {
+	std.debug.assert(input.size() >= 1 && input.size() <= 3, "Invalid size input for this func");
+
+	const combined: UI32 = input[input.size() - 1].* as UI32
+		| (input.size() << 8) as UI32
+		| input[0].* as UI32 << 16
+		| input[input.size()>>1].* as UI32 << 24;
+
+	const secret_words: [UI64:*(2)] = unsafe{subarray_as_UI64<{2}>(secret[0])};
+	const value: UI64 = ((secret_words[0].* ^ secret_words[1].*) as UI64 +% seed) ^ combined as UI64;
+	return avalanche_XXH64(value);
+}
+
+func xxh3Hash64_4to8 = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #private -> UI64 {
+	std.debug.assert(input.size() >= 4 && input.size() <= 8, "Invalid size input for this func");
+
+	const input_first: UI32 = copy unsafe{std.bitCast<{UI32*}>(input[0])}.*;
+	const input_last: UI32 = copy unsafe{std.bitCast<{UI32*}>(input[input.size()-4])}.*;
+	const modified_seed: UI64 = seed ^ (std.bit.byteSwap(lower_half(seed)) as UI64 << 32);
+
+	const secret_words: [UI64:*(2)] = unsafe{subarray_as_UI64<{2}>(secret[8])};
+	const combined: UI64 = input_first as UI64 | input_last as UI64 << 32;
+
+	var value: UI64 = ((secret_words[0].* ^ secret_words[1].*) -% modified_seed) ^ combined;
+	return XXH3_rrmxmx(value, input.size() as UI64);
+}
+
+func xxh3Hash64_9to16 = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #private -> UI64 {
+	std.debug.assert(input.size() >= 9 && input.size() <= 16, "Invalid size input for this func");
+	
+	const input_first: UI64 = copy unsafe{std.bitCast<{UI64*}>(input[0])}.*;
+	const input_last: UI64 = copy unsafe{std.bitCast<{UI64*}>(input[input.size()-8])}.*;
+
+	const secret_words: [UI64:*(4)] = unsafe{subarray_as_UI64<{4}>(secret[24])};
+
+	const low: UI64 = ((secret_words[0].* ^ secret_words[1].*) +% seed) ^ input_first;
+	const high: UI64 = ((secret_words[2].* ^ secret_words[3].*) -% seed) ^ input_last;
+
+	const mul_result: UI128 = low as UI128 * high as UI128;
+	const value: UI64 = input.size() as UI64
+		+% std.bit.byteSwap(low)
+		+% high
+		+% (lower_half(mul_result) ^ upper_half(mul_result));
+	return avalanche(value);
+}
+
+
+///////////////////////////////////
+// medium
+
+func mix_step = (data: [Byte:*(16)], secret_offset: USize, seed: UI64, secret: [Byte:*]) #private -> UI64 {
+	const data_words: [UI64:*(2)] = unsafe{subarray_as_UI64<{2}>(data.data().?)};
+	const secret_words: [UI64:*(2)] = unsafe{subarray_as_UI64<{2}>(secret[secret_offset])};
+
+	const mul_result = (data_words[0].* ^ (secret_words[0].* +% seed)) as UI128
+		*% (data_words[1].* ^ (secret_words[1].* -% seed)) as UI128;
+	return lower_half(mul_result) ^ upper_half(mul_result);
+}
+
+
+func xxh3Hash64_17to128 = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #private -> UI64 {
+	std.debug.assert(input.size() >= 17 && input.size() <= 128, "Invalid size input for this func");
+
+	var acc: UI64 = input.size() as UI64 *% PRIME64_1;
+
+	for(std.reverseRangeFor(((input.size() - 1) >> 5) + 1)) [_; i: USize] {
+		const offset_start: USize = i * 16;
+		const offset_end: USize = input.size() - offset_start - 16;
+		acc +%= mix_step(new [Byte:*(16)](input[offset_start]), i*32, seed, secret);
+		acc +%= mix_step(new [Byte:*(16)](input[offset_end]), i*32+16, seed, secret);
+	}
+
+	return avalanche(acc);
+}
+
+
+func xxh3Hash64_129to240 = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #private -> UI64 {
+	std.debug.assert(input.size() >= 129 && input.size() <= 240, "Invalid size input for this func");
+
+	var acc: UI64 = input.size() as UI64 *% PRIME64_1;
+
+	for(std.rangeFor(8 as USize)) [_; i: USize] {
+		acc +%= mix_step(new [Byte:*(16)](input[i*16]), i*16, seed, secret);
+	}
+	acc = avalanche(acc);
+
+	for(std.rangeFor(8 as USize, input.size() >> 4)) [_; i: USize] {
+		acc +%= mix_step(new [Byte:*(16)](input[i*16]), (i-8)*16 + 3, seed, secret);
+	}
+	acc +%= mix_step(new [Byte:*(16)](input[input.size()-16]), 119, seed, secret);
+
+	return avalanche(acc);
+}
+
+
+///////////////////////////////////
+// large
+
+
+func xxh3Hash64_large = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #private -> UI64 {
+	std.debug.assert(input.size() > 240, "Invalid size input for this func");
+
+	var acc = new [UI64:8][PRIME32_3, PRIME64_1, PRIME64_2, PRIME64_3, PRIME64_4, PRIME32_2, PRIME64_5, PRIME32_1];
+
+
+	def STRIPE_LENGTH = 64;
+
+
+	const stripes_per_block: USize = (secret.size()-STRIPE_LENGTH) / 8;
+	const block_size: USize = STRIPE_LENGTH * stripes_per_block;
+	const num_blocks = (input.size() - 1) / block_size;
+
+
+	func accumulate = (stripe: [UI64:*(8)], secret_offset: USize, _secret: [Byte:*], _acc: [UI64:8] mut) -> Void {
+		const secret_words: [UI64:*(8)] = unsafe{subarray_as_UI64<{8}>(_secret[secret_offset])};
+
+		for(std.rangeFor<{USize}>(8)) [_; i: USize] {
+			const value = stripe[i].* ^ secret_words[i].*;
+			_acc[i ^ 1].* +%= stripe[i].*;
+			_acc[i].* = _acc[i].* +% (lower_half(value) as UI64 * upper_half(value) as UI64);
+		}
+	}
+
+
+	//////////////////
+	// rounds
+
+	for(std.rangeFor<{USize}>(num_blocks)) [_; block_i: USize] {
+		//////////////////
+		// round accumulate
+
+		const block = new [Byte:*](input[block_i*block_size], copy block_size);
+
+		for(std.rangeFor<{UI64}>(stripes_per_block as UI64)) [_; stripe_i: UI64] {
+			const stripe: [UI64:*(8)] = unsafe{subarray_as_UI64<{8}>(block[stripe_i as USize*STRIPE_LENGTH])};
+			accumulate(stripe, (block_i*8) as USize, secret, acc);
+		}
+
+
+		//////////////////
+		// round scamble
+
+
+		const secret_words: [UI64:*(8)] = unsafe{subarray_as_UI64<{8}>(secret[secret.size()-STRIPE_LENGTH])};
+		for(std.rangeFor<{USize}>(acc.size())) [_; i: USize] {
+			acc[i].* ^= (acc[i].* >> 47);
+			acc[i].* ^= secret_words[i].*;
+			acc[i].* *%= PRIME32_1;
+		}
+	}
+
+
+	//////////////////
+	// last round
+
+	{
+		const num_full_stripes = (input.size() - 1) / STRIPE_LENGTH;
+		for(std.rangeFor<{USize}>(num_full_stripes)) [_; n: USize] {
+			const stripe: [UI64:*(8)] = unsafe{subarray_as_UI64<{8}>(input[num_blocks*block_size + n*STRIPE_LENGTH])};
+			accumulate(stripe, n*8, secret, acc);
+		}
+		accumulate(
+			unsafe{subarray_as_UI64<{8}>(input[input.size() - STRIPE_LENGTH])},
+			secret.size() - STRIPE_LENGTH - 7,
+			secret,
+			acc
+		);
+	}
+
+
+	//////////////////
+	// final merge
+
+	{
+		def SECRET_OFFSET = 11;
+		const secret_words: [UI64:*(8)] = unsafe{subarray_as_UI64<{8}>(secret[SECRET_OFFSET])};
+
+		var result: UI64 = input.size() as UI64 *% PRIME64_1;
+
+		for(std.rangeFor<{USize}>(4)) [_; i: USize] {
+			const mul_result: UI128 = (acc[i*2].* ^ secret_words[i*2].*) as UI128
+				*% (acc[i*2+1].* ^ secret_words[i*2+1].*) as UI128;
+
+			result +%= lower_half(mul_result) ^ upper_half(mul_result);
+		}
+
+		return avalanche(result);
+	}
+}
+
+
+
+func trivial_type_xxh3_hash = (value: $T) #private -> USize {
+	def NUM_BITS: USize = std.types.numBits<{T, false}>();
+	def NUM_BYTES: USize = std.math.ceilToPowOf2Multiple(NUM_BITS, 8) / 8;
+
+	return xxh3Hash64(new [Byte:*](unsafe{std.bitCast<{Byte*}>(&value)}, NUM_BYTES)) as USize;
+}
+
+
+
+///////////////////////////////////
+// API
+
+func xxh3Hash64 = (input: [Byte:*]) -> UI64 {
+	if(input.size() <= 16){
+		if(input.size() > 8){  return xxh3Hash64_9to16(input, DEFAULT_SEED, default_secret); }
+		if(input.size() >= 4){ return xxh3Hash64_4to8(input, DEFAULT_SEED, default_secret); }
+		if(input.isEmpty() == false){ return xxh3Hash64_1to3(input, DEFAULT_SEED, default_secret); }
+		return xxh3Hash64_empty(DEFAULT_SEED, default_secret);
+		
+	}else if(input.size() <= 128){
+		return xxh3Hash64_17to128(input, DEFAULT_SEED, default_secret);
+		
+	}else if(input.size() <= 240){
+		return xxh3Hash64_129to240(input, DEFAULT_SEED, default_secret);
+		
+	}else{
+		return xxh3Hash64_large(input, DEFAULT_SEED, default_secret);
+	}
+}
+
+
+
+
+type IXXH3 = interface {
+	func hash = (this) -> USize;
+
+
+	impl $$ {
+		hash = (this) -> USize {
+			@comptimeAssert(
+				std.types.isIntegral<{This}>() || std.types.isFloatingPoint<{This}>(),
+				"No implementation for this type for `std.hash.xxHash.IXXH3`"
+			);
+
+			return trivial_type_xxh3_hash(this) as USize;
+		}
+	}
+
+	impl F16  { hash = (this) -> USize { return trivial_type_xxh3_hash(this); }, }
+	impl F32  { hash = (this) -> USize { return trivial_type_xxh3_hash(this); }, }
+	impl F64  { hash = (this) -> USize { return trivial_type_xxh3_hash(this); }, }
+	when(@config.architecture == std.Architecture.X86_64){
+		impl F80  { hash = (this) -> USize { return trivial_type_xxh3_hash(this); }, }
+		impl F128 { hash = (this) -> USize { return trivial_type_xxh3_hash(this); }, }
+	}
+
+	impl Byte   { hash = (this) -> USize { return trivial_type_xxh3_hash(this); }, }
+	impl Char   { hash = (this) -> USize { return trivial_type_xxh3_hash(this); }, }
+	impl CWChar { hash = (this) -> USize { return trivial_type_xxh3_hash(this); }, }
+	impl Bool   { hash = (this) -> USize { return trivial_type_xxh3_hash(this); }, }
+	impl Bool32 { hash = (this) -> USize { return trivial_type_xxh3_hash(this as Bool); }, }
+}

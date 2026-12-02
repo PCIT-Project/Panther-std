@@ -1,6 +1,17 @@
 # Change Log
 
 <!---------------------------------->
+<a name="v0.0.83.0"></a>
+## v0.0.83.0
+- Added module `hash`
+	- Added `xxHash` 
+	- Added `IHash`
+- Added `types.asUnsignedTypeID` and `types.asSignedTypeID`
+- Fixed `reverseRangeFor(num_elements)`
+- Fixed `rangeFor` and `reverseRangeFor` with a stride other than 1
+
+
+<!---------------------------------->
 <a name="v0.0.82.0"></a>
 ## v0.0.82.0
 - Added `types.implementsInterface`
