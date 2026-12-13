@@ -58,6 +58,21 @@ when(@config.compilerMode == @pthr.CompilerMode.BUILD){
 def char = @import("char.pthr");
 
 
+//////////////////////////////////////////////////////////////////////
+// containers
+
+def iterators #private = @import("containers/iterators.pthr");
+type ArrayRefIter    = alias iterators.ArrayRefIter;
+type MutArrayRefIter = alias iterators.MutArrayRefIter;
+
+type ArrayList          = alias @import("containers/ArrayList.pthr").ArrayList;
+type ArrayListUnmanaged = alias @import("containers/ArrayListUnmanaged.pthr").ArrayListUnmanaged;
+type HashMap            = alias @import("containers/HashMap.pthr").HashMap;
+type HashMapUnmanaged   = alias @import("containers/HashMapUnmanaged.pthr").HashMapUnmanaged;
+type ManualLifetime     = alias @import("containers/ManualLifetime.pthr").ManualLifetime;
+type StaticArrayList    = alias @import("containers/StaticArrayList.pthr").StaticArrayList;
+
+
 
 //////////////////////////////////////////////////////////////////////
 // debug
@@ -125,22 +140,11 @@ def types = @import("types.pthr");
 
 
 
-//////////////////////////////////////////////////////////////////////
-// containers
-
-def iterators #private = @import("containers/iterators.pthr");
-type ArrayRefIter    = alias iterators.ArrayRefIter;
-type MutArrayRefIter = alias iterators.MutArrayRefIter;
-
-type ArrayList          = alias @import("containers/ArrayList.pthr").ArrayList;
-type ArrayListUnmanaged = alias @import("containers/ArrayListUnmanaged.pthr").ArrayListUnmanaged;
-type ManualLifetime     = alias @import("containers/ManualLifetime.pthr").ManualLifetime;
-type StaticArrayList    = alias @import("containers/StaticArrayList.pthr").StaticArrayList;
-
-
 
 //////////////////////////////////////////////////////////////////////
 // misc
+
+func exchange = alias @import("misc/exchange.pthr").exchange;
 
 def range_for #private = @import("misc/rangeFor.pthr");
 func rangeFor        = alias range_for.rangeFor;

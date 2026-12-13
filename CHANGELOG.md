@@ -1,6 +1,15 @@
 # Change Log
 
 <!---------------------------------->
+<a name="v0.0.84.0"></a>
+## v0.0.84.0
+- Added `HashMap`
+- Added `HashMapUnmanaged`
+- Added `mem.Allocator.allocDefaultNew`
+- Added `exchange()`
+
+
+<!---------------------------------->
 <a name="v0.0.83.0"></a>
 ## v0.0.83.0
 - Added module `hash`

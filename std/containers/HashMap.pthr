@@ -1,0 +1,197 @@
+////////////////////////////////////////////////////////////////////////////////////
+//                                                                                //
+// Part of Panther-STD, under the BSD 1-Clause License with PCIT Exceptions.      //
+// You may not use this file except in compliance with the License.               //
+// See `https://github.com/PCIT-Project/Panther-std/blob/main/LICENSE`for info.   //
+//                                                                                //
+////////////////////////////////////////////////////////////////////////////////////
+
+
+@setModuleName("std");
+
+def std #private = @import("std");
+
+
+
+type HashMap = struct <{Key: Type, Value: Type, AllocatorImpl: Type, Hasher: Type = std.hash.IHash}>
+	#comptimeAssert(std.types.isSafeMovable<{Key}>(), "`Key` must be safe movable")
+	#comptimeAssert(std.types.isSafeMovable<{Value}>(), "`Value` must be safe movable")
+	#comptimeAssert(std.types.isNoErrorMovable<{Key}>(), "`Key` must be no error movable")
+	#comptimeAssert(std.types.isNoErrorMovable<{Value}>(), "`Value` must be no error movable")
+{
+	type Unmanaged = alias std.HashMapUnmanaged<{Key, Value, Hasher}>;
+
+
+	func new = (allocator: std.mem.Allocator<{AllocatorImpl}> in) -> (output: This) {
+		output.unmanaged = new Unmanaged();
+		output.allocator = forward allocator;
+		return...;
+	}
+
+
+	func delete = (this mut)
+		#ct(std.types.isRuntimeDeletable<{KV}>() == false) #rt(std.types.isComptimeDeletable<{KV}>() == false)
+	-> Void {
+		this.unmanaged.clearAndDealloc(this.allocator);
+	}
+
+
+	when(std.types.isNoErrorCopyable<{KV}>()){
+		func copy = (this mut)
+			#ct(std.types.isRuntimeCopyable<{KV}>() == false)
+			#rt(std.types.isComptimeCopyable<{KV}>() == false)
+			#unsafe(std.types.isSafeCopyable<{KV}>() == false)
+		-> (output: This) {
+			unsafe{
+				output.unmanaged = try this.unmanaged.copyUnmanaged(this.allocator) else { unreachable; };
+			}
+			output.allocator = copy this.allocator;
+			return...;
+		}
+
+	}else{
+		func copy = delete("Key or Value is not no-error-copyable");
+	}
+
+
+	when(std.types.isNoErrorMovable<{KV}>()){
+		func move = (this mut)
+			#ct(std.types.isRuntimeMovable<{KV}>() == false)
+			#rt(std.types.isComptimeMovable<{KV}>() == false)
+			#unsafe(std.types.isSafeMovable<{KV}>() == false)
+		-> (output: This) {
+			unsafe{
+				output.unmanaged = this.unmanaged.destructiveMoveUnmanaged(this.allocator);
+			}
+			output.allocator = move this.allocator;
+			return...;
+		}
+
+	}else{
+		func move = delete("Key or Value is not no-error-movable");
+	}
+
+
+	///////////////////////////////////
+	// element access
+
+	func [] = (this,     key: Key) -> Value*?    { return this.unmanaged[key]; }
+	func [] = (this mut, key: Key) -> Value*mut? { return this.unmanaged[key]; }
+
+
+	///////////////////////////////////
+	// capacity
+
+	func size     = (this) -> USize { return this.unmanaged.size();     }
+	func isEmpty  = (this) -> Bool  { return this.unmanaged.isEmpty();  }
+	func capacity = (this) -> USize { return this.unmanaged.capacity(); }
+
+
+	///////////////////////////////////
+	// modifiers
+
+
+	type InsertError = alias Unmanaged.InsertError;
+	
+	func insert = (this mut, key: Key in, value: Value in)
+		#ct(std.types.isRuntimeMovable<{KV}>() == false) #rt(std.types.isComptimeMovable<{KV}>() == false)
+	-> Value*mut <InsertError> {
+		return try this.unmanaged.insert(forward key, forward value, this.allocator) else<err: InsertError> {
+			error move err;
+		};
+	}
+
+	func insertAssumeCapacity = (this mut, key: Key in, value: Value in) -> Value*mut <Void> {
+		return try this.unmanaged.insertAssumeCapacity(forward key, forward value) else { error; };
+	}
+
+	func insertMayClobber = (this mut, key: Key in, value: Value in)
+		#ct(std.types.isRuntimeMovable<{KV}>() == false) #rt(std.types.isComptimeMovable<{KV}>() == false)
+	-> (current: Value*mut, old: Value?) <Void> {
+		[current, old] = try this.unmanaged.insertMayClobber(forward key, forward value, this.allocator) else {
+			error;
+		};
+		return...;
+	}
+
+	func insertAssumeCapacityMayClobber = (this mut, key: Key in, value: Value in)
+	-> (current: Value*mut, old: Value?) {
+		[current, old] = this.unmanaged.insertAssumeCapacityMayClobber(forward key, forward value);
+		return...;
+	}
+
+
+
+
+	func reserve = (this mut, capacity: USize)
+		#ct(std.types.isRuntimeMovable<{KV}>() == false) #rt(std.types.isComptimeMovable<{KV}>() == false)
+	-> Void <Void> {
+		try this.unmanaged.reserve(capacity, this.allocator) else { error; };
+	}
+
+
+	func erase = (this mut, key: Key)
+		#ct(std.types.isRuntimeDeletable<{KV}>() == false) #rt(std.types.isComptimeDeletable<{KV}>() == false)
+	-> Bool {
+		return this.unmanaged.erase(key);
+	}
+
+
+	func clear = (this mut)
+		#ct(std.types.isRuntimeDeletable<{KV}>() == false) #rt(std.types.isComptimeDeletable<{KV}>() == false)
+	-> Void {
+		this.unmanaged.clear();
+	}
+
+	func clearAndDealloc = (this mut)
+		#ct(std.types.isRuntimeDeletable<{KV}>() == false) #rt(std.types.isComptimeDeletable<{KV}>() == false)
+	-> Void {
+		this.unmanaged.clearAndDealloc(this.allocator);
+	}
+
+
+
+	///////////////////////////////////
+	// iteration
+
+	impl std.IIterable{
+		createIterator = (this) -> impl(Unmanaged.Iterator:std.IIterator) {
+			return (this.unmanaged as impl(Unmanaged:std.IIterable)).createIterator();
+		},
+		createIterator = (this mut) -> impl(Unmanaged.MutIterator:std.IMutIterator) {
+			return (this.unmanaged as impl(Unmanaged:std.IIterable)).createIterator();
+		},
+	}
+
+
+	impl std.IIterableRT{
+		createIterator = (this) -> impl(Unmanaged.Iterator:std.IIteratorRT) {
+			return (this.unmanaged as impl(Unmanaged:std.IIterableRT)).createIterator();
+		},
+		createIterator = (this mut) -> impl(Unmanaged.MutIterator:std.IMutIteratorRT) {
+			return (this.unmanaged as impl(Unmanaged:std.IIterableRT)).createIterator();
+		},
+	}
+
+	impl std.IIterableCT{
+		createIterator = (this) -> impl(Unmanaged.Iterator:std.IIteratorCT) {
+			return (this.unmanaged as impl(Unmanaged:std.IIterableCT)).createIterator();
+		},
+		createIterator = (this mut) -> impl(Unmanaged.MutIterator:std.IMutIteratorCT) {
+			return (this.unmanaged as impl(Unmanaged:std.IIterableCT)).createIterator();
+		},
+	}
+
+
+	type KV = alias Unmanaged.KV;
+
+
+
+	///////////////////////////////////
+	// private
+
+
+	var unmanaged: Unmanaged #private;
+	var allocator: std.mem.Allocator<{AllocatorImpl}> #private;
+}
+

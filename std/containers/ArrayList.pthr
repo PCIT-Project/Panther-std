@@ -30,7 +30,9 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 
 	when(std.types.isNoErrorCopyable<{T}>()){
 		func new = (data: [T:*], allocator: std.mem.Allocator<{AllocatorImpl}> in)
-			#rt(std.types.isComptimeCopyable<{T}>() == false) #unsafe(std.types.isSafeCopyable<{T}>() == false)
+			#ct(std.types.isRuntimeCopyable<{T}>() == false)
+			#rt(std.types.isComptimeCopyable<{T}>() == false)
+			#unsafe(std.types.isSafeCopyable<{T}>() == false)
 		-> (output: This) <Void> {
 			unsafe{
 				output.unmanaged = try new std.ArrayListUnmanaged<{T}>(data, allocator) else { error; };
@@ -43,52 +45,51 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 
 
 
-	func delete = (this mut)  #rt(std.types.isComptimeDeletable<{T}>() == false) -> Void {
+	func delete = (this mut)
+		#ct(std.types.isRuntimeDeletable<{T}>() == false) #rt(std.types.isComptimeDeletable<{T}>() == false)
+	-> Void {
 		this.unmanaged.clearAndDealloc(this.allocator);
 	}
 
 
 
-	when(std.types.isCopyable<{T}>()){
-		when(std.types.isNoErrorCopyable<{T}>()){
-			func copy = (this mut)
-				#rt(std.types.isComptimeCopyable<{T}>() == false) #unsafe(std.types.isSafeCopyable<{T}>() == false)
-			-> (output: This) {
-				unsafe{
-					output.unmanaged = try this.unmanaged.copyUnmanaged(this.allocator) else { unreachable; };
-				}
-				output.allocator = copy this.allocator;
-				return...;
+	when(std.types.isNoErrorCopyable<{T}>()){
+		func copy = (this mut)
+			#ct(std.types.isRuntimeCopyable<{T}>() == false)
+			#rt(std.types.isComptimeCopyable<{T}>() == false)
+			#unsafe(std.types.isSafeCopyable<{T}>() == false)
+		-> (output: This) {
+			unsafe{
+				output.unmanaged = try this.unmanaged.copyUnmanaged(this.allocator) else { unreachable; };
 			}
-
-		}else{
-			func copy = delete("`T` isn't no-error-copyable");
+			output.allocator = copy this.allocator;
+			return...;
 		}
 
 	}else{
-		func copy = delete("`T` isn't copyable");
+		func copy = delete("`T` isn't no-error-copyable");
 	}
 
 
-	when(std.types.isCopyable<{T}>()){
-		when(std.types.isNoErrorCopyable<{T}>()){
-			func move = (this mut)
-				#rt(std.types.isComptimeMovable<{T}>() == false) #unsafe(std.types.isSafeMovable<{T}>() == false)
-			-> (output: This) {
-				unsafe{
-					output.unmanaged = try this.unmanaged.moveUnmanaged(this.allocator) else { unreachable; };
-				}
-				output.allocator = copy this.allocator;
-				return...;
+	when(std.types.isNoErrorCopyable<{T}>()){
+		func move = (this mut)
+			#ct(std.types.isRuntimeMovable<{T}>() == false)
+			#rt(std.types.isComptimeMovable<{T}>() == false)
+			#unsafe(std.types.isSafeMovable<{T}>() == false)
+		-> (output: This) {
+			unsafe{
+				output.unmanaged = try this.unmanaged.destructiveMoveUnmanaged(this.allocator) else {
+					unreachable;
+				};
 			}
-
-		}else{
-			func move = delete("`T` isn't no-error-movable");
+			output.allocator = copy this.allocator;
+			return...;
 		}
 
 	}else{
-		func move = delete("`T` isn't movable");
+		func move = delete("`T` isn't no-error-movable");
 	}
+
 
 
 
@@ -117,11 +118,15 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 	///////////////////////////////////
 	// modifiers
 
-	func clear = (this mut) #rt(std.types.isComptimeDeletable<{T}>() == false) -> Void {
+	func clear = (this mut)
+		#ct(std.types.isRuntimeDeletable<{T}>() == false) #rt(std.types.isComptimeDeletable<{T}>() == false)
+	-> Void {
 		this.unmanaged.clear();
 	}
 
-	func clearAndDealloc = (this mut) #rt(std.types.isComptimeDeletable<{T}>() == false) -> Void {
+	func clearAndDealloc = (this mut)
+		#ct(std.types.isRuntimeDeletable<{T}>() == false) #rt(std.types.isComptimeDeletable<{T}>() == false)
+	-> Void {
 		this.unmanaged.clearAndDealloc(this.allocator);
 	}
 
@@ -129,7 +134,9 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 	when(std.types.isMovable<{T}>()){
 		when(std.types.isNoErrorMovable<{T}>()){
 			func reserveExact = (this mut, new_size: USize)
-				#rt(std.types.isComptimeMovable<{T}>() == false) #unsafe(std.types.isSafeMovable<{T}>() == false)
+				#ct(std.types.isRuntimeMovable<{T}>() == false)
+				#rt(std.types.isComptimeMovable<{T}>() == false)
+				#unsafe(std.types.isSafeMovable<{T}>() == false)
 			-> Void <Void> {
 				unsafe{
 					try this.unmanaged.reserveExact(new_size, this.allocator) else { error; };
@@ -137,7 +144,9 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 			}
 
 			func reserve = (this mut, new_size: USize)
-				#rt(std.types.isComptimeMovable<{T}>() == false) #unsafe(std.types.isSafeMovable<{T}>() == false)
+				#ct(std.types.isRuntimeMovable<{T}>() == false)
+				#rt(std.types.isComptimeMovable<{T}>() == false)
+				#unsafe(std.types.isSafeMovable<{T}>() == false)
 			-> Void <Void> {
 				unsafe{
 					try this.unmanaged.reserve(new_size, this.allocator) else { error; };
@@ -146,7 +155,9 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 
 
 			func append = (this mut)
-				#rt(std.types.isComptimeMovable<{T}>() == false) #unsafe(std.types.isSafeMovable<{T}>() == false)
+				#ct(std.types.isRuntimeMovable<{T}>() == false)
+				#rt(std.types.isComptimeMovable<{T}>() == false)
+				#unsafe(std.types.isSafeMovable<{T}>() == false)
 			-> T*uninit <Void> {
 				unsafe{
 					return try this.unmanaged.append(this.allocator) else { error; };
@@ -155,7 +166,9 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 
 
 			func popExtract = (this mut)
-				#rt(std.types.isComptimeMovable<{T}>() == false) #unsafe(std.types.isSafeMovable<{T}>() == false)
+				#ct(std.types.isRuntimeMovable<{T}>() == false)
+				#rt(std.types.isComptimeMovable<{T}>() == false)
+				#unsafe(std.types.isSafeMovable<{T}>() == false)
 			-> (output: T) {
 				unsafe{
 					output = this.unmanaged.popExtract();
@@ -164,7 +177,9 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 			}
 
 			func shrinkToFit = (this mut)
-				#rt(std.types.isComptimeMovable<{T}>() == false) #unsafe(std.types.isSafeMovable<{T}>() == false)
+				#ct(std.types.isRuntimeMovable<{T}>() == false)
+				#rt(std.types.isComptimeMovable<{T}>() == false)
+				#unsafe(std.types.isSafeMovable<{T}>() == false)
 			-> Void <Void> {
 				unsafe{
 					try this.unmanaged.shrinkToFit(this.allocator) else { error; };
@@ -183,7 +198,9 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 	}else when(std.types.isCopyable<{T}>()){
 		when(std.types.isNoErrorCopyable<{T}>()){
 			func reserveExact = (this mut, new_size: USize)
-				#rt(std.types.isComptimeCopyable<{T}>() == false) #unsafe(std.types.isSafeCopyable<{T}>())
+				#ct(std.types.isRuntimeCopyable<{T}>() == false)
+				#rt(std.types.isComptimeCopyable<{T}>() == false)
+				#unsafe(std.types.isSafeCopyable<{T}>())
 			-> Void <Void> {
 				unsafe{
 					try this.unmanaged.reserveExact(new_size, this.allocator) else { error; };
@@ -191,7 +208,9 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 			}
 
 			func reserve = (this mut, new_size: USize)
-				#rt(std.types.isComptimeCopyable<{T}>() == false) #unsafe(std.types.isSafeCopyable<{T}>())
+				#ct(std.types.isRuntimeCopyable<{T}>() == false)
+				#rt(std.types.isComptimeCopyable<{T}>() == false)
+				#unsafe(std.types.isSafeCopyable<{T}>())
 			-> Void <Void> {
 				unsafe{
 					try this.unmanaged.reserve(new_size, this.allocator) else { error; };
@@ -200,7 +219,9 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 
 
 			func append = (this mut)
-				#rt(std.types.isComptimeCopyable<{T}>() == false) #unsafe(std.types.isSafeCopyable<{T}>())
+				#ct(std.types.isRuntimeCopyable<{T}>() == false)
+				#rt(std.types.isComptimeCopyable<{T}>() == false)
+				#unsafe(std.types.isSafeCopyable<{T}>())
 			-> T*uninit <Void> {
 				unsafe{
 					return try this.unmanaged.append(this.allocator) else { error; };
@@ -208,6 +229,7 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 			}
 
 			func popExtract = (this mut) 
+				#ct(std.types.isRuntimeCopyable<{T}>() == false || std.types.isRuntimeDeletable<{T}>() == false)
 				#rt(std.types.isComptimeCopyable<{T}>() == false || std.types.isComptimeDeletable<{T}>() == false)
 				#unsafe(std.types.isSafeCopyable<{T}>() == false)
 			-> (output: T) {
@@ -218,6 +240,7 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 			}
 
 			func shrinkToFit = (this mut)
+				#ct(std.types.isRuntimeCopyable<{T}>() == false || std.types.isRuntimeDeletable<{T}>() == false)
 				#rt(std.types.isComptimeCopyable<{T}>() == false || std.types.isComptimeDeletable<{T}>() == false)
 				#unsafe(std.types.isSafeCopyable<{T}>() == false)
 			-> Void <Void> {
@@ -248,7 +271,11 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 		return this.unmanaged.appendNoRealloc();
 	}
 
-	func pop = (this mut) #rt(std.types.isComptimeDeletable<{T}>() == false) -> Void { this.unmanaged.pop(); }
+	func pop = (this mut)
+		#ct(std.types.isRuntimeDeletable<{T}>() == false) #rt(std.types.isComptimeDeletable<{T}>() == false)
+	-> Void {
+		this.unmanaged.pop();
+	}
 
 
 

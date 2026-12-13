@@ -1,0 +1,24 @@
+////////////////////////////////////////////////////////////////////////////////////
+//                                                                                //
+// Part of Panther-STD, under the BSD 1-Clause License with PCIT Exceptions.      //
+// You may not use this file except in compliance with the License.               //
+// See `https://github.com/PCIT-Project/Panther-std/blob/main/LICENSE`for info.   //
+//                                                                                //
+////////////////////////////////////////////////////////////////////////////////////
+
+
+@setModuleName("std");
+
+def std #private = @import("std");
+
+func exchange = (target: $T mut, new_value: T in)
+	#ct(std.types.isRuntimeMovable<{T}>() == false)
+	#rt(std.types.isComptimeMovable<{T}>() == false)
+	#unsafe(std.types.isSafeMovable<{T}>() == false)
+-> (old_value: T) {
+	unsafe{
+		old_value = move target;
+		target = forward new_value;
+	}
+	return...;
+}

@@ -243,8 +243,8 @@ func isComptimeMovable               = <{T: Type}> () -> Bool { return @_isCompt
 func isRuntimeMovable                = <{T: Type}> () -> Bool { return @_isRuntimeMovable<{T}>();                }
 func isNoErrorMovable                = <{T: Type}> () -> Bool { return @_isNoErrorMovable<{T}>();                }
 func isSafeMovable                   = <{T: Type}> () -> Bool { return @_isSafeMovable<{T}>();                   }
-func isComparable                    = <{T: Type}> () -> Bool { return @_isComparable<{T}>();                    }
 
+func isComparable                    = <{T: Type}> () -> Bool { return @_isComparable<{T}>();                    }
 func isTriviallyComparable           = <{T: Type}> () -> Bool { return @_isTriviallyComparable<{T}>();           }
 func isComptimeComparable            = <{T: Type}> () -> Bool { return @_isComptimeComparable<{T}>();            }
 func isRuntimeComparable             = <{T: Type}> () -> Bool { return @_isRuntimeComparable<{T}>();             }

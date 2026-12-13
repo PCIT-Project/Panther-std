@@ -30,7 +30,9 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 
 	when(std.types.isNoErrorCopyable<{T}>()){
 		func new = (data: [T:*], allocator: std.mem.Allocator<{$$}> mut)
-			#rt(std.types.isComptimeCopyable<{T}>() == false) #unsafe(std.types.isSafeCopyable<{T}>() == false)
+			#ct(std.types.isRuntimeCopyable<{T}>() == false)
+			#rt(std.types.isComptimeCopyable<{T}>() == false)
+			#unsafe(std.types.isSafeCopyable<{T}>() == false)
 		-> (output: This) <Void> {
 			output.buffer = try allocator.alloc<{T}>(data.size()) else { error; };
 			output.current_size = 0;
@@ -43,12 +45,14 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 	}
 
 
-	func delete = (this mut) -> Void {
-		std.debug.assert(
-			this.isEmpty(),
-			"`std.ArrayListUnmanaged` was attempted to be deleted with data still held."
-				++ " Did you forget to call `clearAndDealloc()`?"
-		);
+	when(std.types.isTriviallyDeletable<{T}>() == false){
+		func delete = (this mut)
+			#ct(std.types.isRuntimeDeletable<{T}>() == false) #rt(std.types.isComptimeDeletable<{T}>() == false)
+		-> Void {
+			for(this as [T:*mut]) [_; elem: T mut] {
+				unsafe{ delete elem; }
+			}
+		}
 	}
 
 
@@ -57,56 +61,52 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 
 
 
-	when(std.types.isCopyable<{T}>()){
-		when(std.types.isNoErrorCopyable<{T}>()){
-			func copyUnmanaged = (this, allocator: std.mem.Allocator<{$$}> mut)
-				#rt(std.types.isComptimeCopyable<{T}>() == false) #unsafe(std.types.isSafeCopyable<{T}>() == false)
-			-> (output: This) <Void> {
-				output = new This();
-				try output.reserve(this.capacity(), allocator) else { error; };
-				output.current_size = copy this.current_size;
+	when(std.types.isNoErrorCopyable<{T}>()){
+		func copyUnmanaged = (this, allocator: std.mem.Allocator<{$$}> mut)
+			#ct(std.types.isRuntimeCopyable<{T}>() == false)
+			#rt(std.types.isComptimeCopyable<{T}>() == false)
+			#unsafe(std.types.isSafeCopyable<{T}>() == false)
+		-> (output: This) <Void> {
+			output = new This();
+			try output.reserve(this.capacity(), allocator) else { error; };
+			output.current_size = copy this.current_size;
 
-				unsafe{
-					std.mem.copyBuffer(output as [T:*mut], this as [T:*]);
-				}
-				return...;
+			unsafe{
+				std.mem.copyBuffer(output as [T:*mut], this as [T:*]);
 			}
-
-		}else{
-			func copyUnmanaged = (this, allocator: std.mem.Allocator<{$$}> mut) = delete("`T` isn't no-error-copyable");
+			return...;
 		}
 
 	}else{
-		func copyUnmanaged = (this, allocator: std.mem.Allocator<{$$}> mut) = delete("`T` isn't copyable");
+		func copyUnmanaged = (this, allocator: std.mem.Allocator<{$$}> mut) = delete("`T` isn't no-error-copyable");
 	}
 
 
-	when(std.types.isMovable<{T}>()){
-		when(std.types.isNoErrorMovable<{T}>()){
-			func moveUnmanaged = (this mut, allocator: std.mem.Allocator<{$$}> mut)
-				#rt(std.types.isComptimeMovable<{T}>() == false) #unsafe(std.types.isSafeMovable<{T}>() == false)
-			-> (output: This) <Void> {
-				output = new This();
-				try output.reserve(this.capacity(), allocator) else { error; };
-				output.current_size = copy this.current_size;
 
+	when(std.types.isNoErrorMovable<{T}>()){
+		func destructiveMoveUnmanaged = (this mut, allocator: std.mem.Allocator<{$$}> mut)
+			#ct(std.types.isRuntimeMovable<{T}>() == false)
+			#rt(std.types.isComptimeMovable<{T}>() == false)
+			#unsafe
+		-> (output: This) <Void> {
+			output = new This();
+			try output.reserve(this.capacity(), allocator) else { error; };
+			output.current_size = copy this.current_size;
 
-				unsafe{
-					std.mem.moveBuffer(output as [T:*mut], this as [T:*mut]);
-				}
-
-				this.current_size = 0;
-
-				return...;
+			unsafe{
+				std.mem.moveBuffer(output as [T:*mut], this as [T:*mut]);
 			}
 
-		}else{
-			func moveUnmanaged = (this, allocator: std.mem.Allocator<{$$}> mut) = delete("`T` isn't no-error-copyable");
+			allocator.dealloc(this.buffer);
+
+			return...;
 		}
 
 	}else{
-		func moveUnmanaged = (this, allocator: std.mem.Allocator<{$$}> mut) = delete("`T` isn't copyable");
+		func destructiveMoveUnmanaged = (this, allocator: std.mem.Allocator<{$$}> mut) =
+			delete("`T` isn't no-error-movable");
 	}
+
 
 
 
@@ -155,7 +155,9 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 	///////////////////////////////////
 	// modifiers
 
-	func clear = (this mut) #rt(std.types.isComptimeDeletable<{T}>() == false) -> Void {
+	func clear = (this mut)
+		#ct(std.types.isRuntimeDeletable<{T}>() == false) #rt(std.types.isComptimeDeletable<{T}>() == false)
+	-> Void {
 		when(std.types.isTriviallyDeletable<{T}>() == false){
 			for(this as [T:*mut]) [_; elem: T mut] {
 				unsafe{ delete elem; }
@@ -167,7 +169,7 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 
 
 	func clearAndDealloc = (this mut, allocator: std.mem.Allocator<{$$}> mut)
-		#rt(std.types.isComptimeDeletable<{T}>() == false) 
+		#ct(std.types.isRuntimeDeletable<{T}>() == false) #rt(std.types.isComptimeDeletable<{T}>() == false) 
 	-> Void {
 		if(this.capacity() == 0){ return; }
 
@@ -180,7 +182,9 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 	when(std.types.isMovable<{T}>()){
 		when(std.types.isNoErrorMovable<{T}>()){
 			func reserveExact = (this mut, new_size: USize, allocator: std.mem.Allocator<{$$}> mut)
-				#rt(std.types.isComptimeMovable<{T}>() == false) #unsafe(std.types.isSafeMovable<{T}>() == false)
+				#ct(std.types.isRuntimeMovable<{T}>() == false)
+				#rt(std.types.isComptimeMovable<{T}>() == false)
+				#unsafe(std.types.isSafeMovable<{T}>() == false)
 			-> Void <Void> {
 				if(this.capacity() == 0){
 					this.buffer = try allocator.alloc<{T}>(new_size) else { error; };
@@ -209,7 +213,9 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 			}
 
 			func reserve = (this mut, new_size: USize, allocator: std.mem.Allocator<{$$}> mut)
-				#rt(std.types.isComptimeMovable<{T}>() == false) #unsafe(std.types.isSafeMovable<{T}>() == false)
+				#ct(std.types.isRuntimeMovable<{T}>() == false)
+				#rt(std.types.isComptimeMovable<{T}>() == false)
+				#unsafe(std.types.isSafeMovable<{T}>() == false)
 			-> Void <Void> {
 				unsafe{
 					try this.reserveExact(std.bitCeil(new_size), allocator) else { error; };
@@ -218,7 +224,9 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 
 
 			func append = (this mut, allocator: std.mem.Allocator<{$$}> mut)
-				#rt(std.types.isComptimeMovable<{T}>() == false) #unsafe(std.types.isSafeMovable<{T}>() == false)
+				#ct(std.types.isRuntimeMovable<{T}>() == false)
+				#rt(std.types.isComptimeMovable<{T}>() == false)
+				#unsafe(std.types.isSafeMovable<{T}>() == false)
 			-> T*uninit <Void> {
 				if(this.capacity() == 0){
 					try this.reserveExact(4, allocator) else { error; };
@@ -231,7 +239,9 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 			}
 
 			func popExtract = (this mut)
-				#rt(std.types.isComptimeMovable<{T}>() == false) #unsafe(std.types.isSafeMovable<{T}>() == false)
+				#ct(std.types.isRuntimeMovable<{T}>() == false)
+				#rt(std.types.isComptimeMovable<{T}>() == false)
+				#unsafe(std.types.isSafeMovable<{T}>() == false)
 			-> (output: T) {
 				std.debug.assert(this.isEmpty() == false, "Already empty");
 
@@ -243,7 +253,9 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 
 
 			func shrinkToFit = (this mut, allocator: std.mem.Allocator<{$$}> mut)
-				#rt(std.types.isComptimeMovable<{T}>() == false) #unsafe(std.types.isSafeMovable<{T}>() == false)
+				#ct(std.types.isRuntimeMovable<{T}>() == false)
+				#rt(std.types.isComptimeMovable<{T}>() == false)
+				#unsafe(std.types.isSafeMovable<{T}>() == false)
 			-> Void <Void> {
 				if(this.isEmpty()){ return; }
 
@@ -290,7 +302,9 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 	}else when(std.types.isCopyable<{T}>()){
 		when(std.types.isNoErrorCopyable<{T}>()){
 			func reserveExact = (this mut, new_size: USize, allocator: std.mem.Allocator<{$$}> mut)
-				#rt(std.types.isComptimeCopyable<{T}>() == false) #unsafe(std.types.isSafeCopyable<{T}>())
+				#ct(std.types.isRuntimeCopyable<{T}>() == false)
+				#rt(std.types.isComptimeCopyable<{T}>() == false)
+				#unsafe(std.types.isSafeCopyable<{T}>())
 			-> Void <Void> {
 				if(this.capacity() == 0){
 					this.buffer = try allocator.alloc<{T}>(new_size) else { error; };
@@ -315,7 +329,9 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 			}
 
 			func reserve = (this mut, new_size: USize, allocator: std.mem.Allocator<{$$}> mut)
-				#rt(std.types.isComptimeCopyable<{T}>() == false) #unsafe(std.types.isSafeCopyable<{T}>())
+				#ct(std.types.isRuntimeCopyable<{T}>() == false)
+				#rt(std.types.isComptimeCopyable<{T}>() == false)
+				#unsafe(std.types.isSafeCopyable<{T}>())
 			-> Void <Void> {
 				unsafe{
 					try this.reserveExact(std.bitCeil(new_size), allocator) else { error; };
@@ -324,7 +340,9 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 
 
 			func append = (this mut, allocator: std.mem.Allocator<{$$}> mut)
-				#rt(std.types.isComptimeCopyable<{T}>() == false) #unsafe(std.types.isSafeCopyable<{T}>())
+				#ct(std.types.isRuntimeCopyable<{T}>() == false)
+				#rt(std.types.isComptimeCopyable<{T}>() == false)
+				#unsafe(std.types.isSafeCopyable<{T}>())
 			-> T*uninit <Void> {
 				unsafe{
 					if(this.capacity() == 0){
@@ -339,6 +357,7 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 			}
 
 			func popExtract = (this mut) 
+				#ct(std.types.isRuntimeCopyable<{T}>() == false || std.types.isRuntimeDeletable<{T}>() == false)
 				#rt(std.types.isComptimeCopyable<{T}>() == false || std.types.isComptimeDeletable<{T}>() == false)
 				#unsafe(std.types.isSafeCopyable<{T}>() == false)
 			-> (output: T) {
@@ -350,6 +369,7 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 			}
 
 			func shrinkToFit = (this mut, allocator: std.mem.Allocator<{$$}> mut)
+				#ct(std.types.isRuntimeCopyable<{T}>() == false || std.types.isRuntimeDeletable<{T}>() == false)
 				#rt(std.types.isComptimeCopyable<{T}>() == false || std.types.isComptimeDeletable<{T}>() == false)
 				#unsafe(std.types.isSafeCopyable<{T}>() == false)
 			-> Void <Void> {
@@ -428,7 +448,9 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 		unsafe{ return this.buffer[this.current_size].getUninit(); }
 	}
 
-	func pop = (this mut) #rt(std.types.isComptimeDeletable<{T}>() == false) -> Void {
+	func pop = (this mut)
+		#ct(std.types.isRuntimeDeletable<{T}>() == false) #rt(std.types.isComptimeDeletable<{T}>() == false)
+	-> Void {
 		std.debug.assert(this.isEmpty() == false, "Already empty");
 
 		when(std.types.isTriviallyDeletable<{T}>() == false){

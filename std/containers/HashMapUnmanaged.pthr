@@ -1,0 +1,642 @@
+////////////////////////////////////////////////////////////////////////////////////
+//                                                                                //
+// Part of Panther-STD, under the BSD 1-Clause License with PCIT Exceptions.      //
+// You may not use this file except in compliance with the License.               //
+// See `https://github.com/PCIT-Project/Panther-std/blob/main/LICENSE`for info.   //
+//                                                                                //
+////////////////////////////////////////////////////////////////////////////////////
+
+
+@setModuleName("std");
+
+def std #private = @import("std");
+
+
+// TODO(FUTURE): perf (this is definitally not the fastest hash map, but it's not a terrible one)
+
+type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash.IHash}>
+	#comptimeAssert(std.types.isSafeMovable<{Key}>(), "`Key` must be safe-movable")
+	#comptimeAssert(std.types.isSafeMovable<{Value}>(), "`Value` must be safe-movable")
+	#comptimeAssert(std.types.isNoErrorMovable<{Key}>(), "`Key` must be no-error-movable")
+	#comptimeAssert(std.types.isNoErrorMovable<{Value}>(), "`Value` must be no-error-movable")
+{
+	func new = () -> (output: This) {
+		return...;
+	}
+
+
+	when(std.types.isTriviallyDeletable<{KV}>() == false){
+		func delete = (this mut)
+			#ct(std.types.isRuntimeDeletable<{KV}>() == false) #rt(std.types.isComptimeDeletable<{KV}>() == false)
+		-> Void {
+			for(this.buffer) [_; item: KV? mut] {
+				item = null;
+			}
+		}
+	}
+
+
+	func copy = delete("Use `copyUnmanaged` instead");
+	func move = delete("Use `moveUnmanaged` instead");
+
+
+	when(std.types.isNoErrorCopyable<{KV}>()){
+		func copyUnmanaged = (this, allocator: std.mem.Allocator<{$$}> mut)
+			#ct(std.types.isRuntimeCopyable<{KV}>() == false)
+			#rt(std.types.isComptimeCopyable<{KV}>() == false)
+			#unsafe(std.types.isSafeCopyable<{KV}>() == false)
+		-> (output: This) <Void> {
+			output = new This();
+			output.current_size = copy this.current_size;
+			output.primes_index = copy this.primes_index;
+			output.buffer       = try allocator.allocDefaultNew<{KV?}>(PRIMES[this.primes_index].*) else { error; };
+
+			unsafe{
+				std.mem.copyBuffer(output.buffer, this.buffer);
+			}
+			return...;
+		}
+
+	}else{
+		func copyUnmanaged = (this, allocator: std.mem.Allocator<{$$}> mut) =
+			delete("Key or Value is not no-error-copyable");
+	}
+
+
+	when(std.types.isNoErrorMovable<{KV}>()){
+		func destructiveMoveUnmanaged = (this mut, allocator: std.mem.Allocator<{$$}> mut)
+			#ct(std.types.isRuntimeMovable<{KV}>() == false)
+			#rt(std.types.isComptimeMovable<{KV}>() == false)
+			#unsafe
+		-> (output: This) {
+			output = new This();
+			output.current_size = copy this.current_size;
+			output.primes_index = copy this.primes_index;
+			output.buffer       = copy this.buffer;
+
+			allocator.dealloc(this.buffer);
+
+			return...;
+		}
+
+	}else{
+		func destructiveMoveUnmanaged = (this, allocator: std.mem.Allocator<{$$}> mut) =
+			delete("Key or Value is not no-error-movable");
+	}
+
+
+
+	///////////////////////////////////
+	// element access
+
+	func [] = (this, key: Key) -> Value*? {
+		var index: USize = this.key_to_target_index(key);
+
+		while(true){
+			if(this.buffer[index].* != null){
+				if(this.buffer[index].*.?.key == key){
+					return &this.buffer[index].*.?.value;
+				}
+			}else{
+				return null;
+			}
+
+			index += 1;
+			if(index >= this.buffer.size()){ index = 0; }
+		}
+	}
+
+	func [] = (this mut, key: Key) -> Value*mut? {
+		var index: USize = this.key_to_target_index(key);
+
+		while(true){
+			if(this.buffer[index].* != null){
+				if(this.buffer[index].*.?.key == key){
+					return &this.buffer[index].*.?.value;
+				}
+			}else{
+				return null;
+			}
+
+			index += 1;
+			if(index >= this.buffer.size()){ index = 0; }
+		}
+	}
+
+
+	///////////////////////////////////
+	// capacity
+
+	func size = (this) -> USize { return copy this.current_size; }
+	func isEmpty = (this) -> Bool { return copy this.current_size == 0; }
+	func capacity = (this) -> USize { return this.buffer.size() / 2; }
+
+
+
+	///////////////////////////////////
+	// modifiers
+
+	type InsertError = enum {
+		ALLOCATION_FAILURE,
+		DUPLICATE_KEY,
+	}
+	
+	func insert = (this mut, key: Key in, value: Value in, allocator: std.mem.Allocator<{$$}> mut)
+		#ct(std.types.isRuntimeMovable<{KV}>() == false) #rt(std.types.isComptimeMovable<{KV}>() == false)
+	-> Value*mut <InsertError> {
+		this.current_size += 1;
+
+		if(this.needs_to_grow()){
+			if(this.is_allocated()){
+				this.primes_index += 1;
+				try this.rehash(allocator) else { error InsertError.ALLOCATION_FAILURE; };
+
+			}else{
+				try this.allocate(allocator) else { error InsertError.ALLOCATION_FAILURE; };
+			}
+		}
+
+
+		var index: USize = this.key_to_target_index(key);
+		while(true){
+			if(this.buffer[index].* == null){
+				this.buffer[index].* = new KV{key = forward key, value = forward value};
+				return &this.buffer[index].*.?.value;
+
+			}else if(this.buffer[index].*.?.key == key){
+				error InsertError.DUPLICATE_KEY;
+			}
+
+			index += 1;
+			if(index >= this.buffer.size()){ index = 0; }
+		}
+	}
+
+	func insertAssumeCapacity = (this mut, key: Key in, value: Value in) -> Value*mut <Void> {
+		this.current_size += 1;
+
+		std.debug.assert(this.needs_to_grow() == false, "`std.HashMap.insertAssumeCapacity` - Not enough capacity");
+
+		var index: USize = this.key_to_target_index(key);
+		while(true){
+			if(this.buffer[index].* == null){
+				this.buffer[index].* = new KV{key = forward key, value = forward value};
+				return &this.buffer[index].*.?.value;
+
+			}else if(this.buffer[index].*.?.key == key){
+				error;
+			}
+
+			index += 1;
+			if(index >= this.buffer.size()){ index = 0; }
+		}
+	}
+
+	func insertMayClobber = (this mut, key: Key in, value: Value in, allocator: std.mem.Allocator<{$$}> mut)
+		#ct(std.types.isRuntimeMovable<{KV}>() == false) #rt(std.types.isComptimeMovable<{KV}>() == false)
+	-> (current: Value*mut, old: Value?) <Void> {
+		this.current_size += 1;
+
+		if(this.is_allocated()){
+			if(this.needs_to_grow()){
+				this.primes_index += 1;
+				try this.rehash(allocator) else { error; };
+			}
+
+		}else{
+			try this.allocate(allocator) else { error; };
+		}
+
+		var index: USize = this.key_to_target_index(key);
+		while(true){
+			if(this.buffer[index].* == null){
+				this.buffer[index].* = new KV{key = forward key, value = forward value};
+
+				old = null;
+				current = &this.buffer[index].*.?.value;
+				return...;
+
+			}else if(this.buffer[index].*.?.key == key){
+				old = std.exchange(this.buffer[index].*.?.value, forward value);
+				current = &this.buffer[index].*.?.value;
+				return...;
+			}
+
+			index += 1;
+			if(index >= this.buffer.size()){ index = 0; }
+		}
+	}
+
+	func insertAssumeCapacityMayClobber = (this mut, key: Key in, value: Value in)
+	-> (current: Value*mut, old: Value?) {
+		this.current_size += 1;
+
+		std.debug.assert(
+			this.needs_to_grow() == false, "`std.HashMap.insertAssumeCapacityMayClobber` - Not enough capacity"
+		);
+
+		var index: USize = this.key_to_target_index(key);
+		while(true){
+			if(this.buffer[index].* == null){
+				this.buffer[index].* = new KV{key = forward key, value = forward value};
+
+				old = null;
+				current = &this.buffer[index].*.?.value;
+				return...;
+
+			}else if(this.buffer[index].*.?.key == key){
+				old = std.exchange(this.buffer[index].*.?.value, forward value);
+				current = &this.buffer[index].*.?.value;
+				return...;
+			}
+
+			index += 1;
+			if(index >= this.buffer.size()){ index = 0; }
+		}
+	}
+
+
+
+
+	func reserve = (this mut, capacity: USize, allocator: std.mem.Allocator<{$$}> mut)
+		#ct(std.types.isRuntimeMovable<{KV}>() == false) #rt(std.types.isComptimeMovable<{KV}>() == false)
+	-> Void <Void> {
+		std.debug.assert(capacity != 0, "`std.HashMap.reserve` - Capacity shouldn't be 0");
+
+		this.primes_index = std.bitWidth(capacity * 2) -| 3;
+		std.debug.assert(this.primes_index < PRIMES.size(), "`std.HashMap.reserve` - Too large a capacity");
+
+		while(PRIMES[this.primes_index].* < capacity * 2){
+			this.primes_index += 1;
+			std.debug.assert(this.primes_index < PRIMES.size(), "`std.HashMap.reserve` - Too large a capacity");
+		}
+
+		if(this.is_allocated() == false){
+			try this.allocate(allocator) else { error; };
+
+		}else{
+			try this.rehash(allocator) else { error; };
+		}
+	}
+
+
+	func erase = (this mut, key: Key)
+		#ct(std.types.isRuntimeDeletable<{KV}>() == false) #rt(std.types.isComptimeDeletable<{KV}>() == false)
+	-> Bool {
+		const hashed_index: USize = this.key_to_target_index(key);
+
+		///////////////////////////////////
+		// find KV to erase
+
+		var search_index: USize = copy hashed_index;
+		while(true){
+			if(this.buffer[search_index].* != null){
+				if(this.buffer[search_index].*.?.key == key){
+					break;
+				}
+			}else{
+				return false;
+			}
+
+			search_index += 1;
+			if(search_index >= this.buffer.size()){ search_index = 0; }
+		}
+
+
+		///////////////////////////////////
+		// look for an item to move into it's place (if needed)
+
+		const index_of_erased: USize = copy search_index;
+		var last_move_index: USize? = null;
+
+		while(true){
+			search_index += 1;
+			if(search_index >= this.buffer.size()){ search_index = 0; }
+
+			if(
+				this.buffer[search_index].* != null
+				&& this.key_to_target_index(this.buffer[search_index].*.?.key) == hashed_index
+			){
+				last_move_index = copy search_index;
+				continue;
+
+			}else{
+				if(last_move_index == null){
+					this.buffer[index_of_erased].* = null;
+
+				}else{
+					unsafe{ this.buffer[index_of_erased].* = std.exchange(this.buffer[search_index].*, new KV?()); }
+				}
+
+				return true;
+			}	
+		}
+	}
+
+
+	func clear = (this mut)
+		#ct(std.types.isRuntimeDeletable<{KV}>() == false) #rt(std.types.isComptimeDeletable<{KV}>() == false)
+	-> Void {
+		for(this.buffer) [_; item: KV? mut] {
+			item = null;
+		}
+		this.current_size = 0;
+	}
+
+	func clearAndDealloc = (this mut, allocator: std.mem.Allocator<{$$}> mut)
+		#ct(std.types.isRuntimeDeletable<{KV}>() == false) #rt(std.types.isComptimeDeletable<{KV}>() == false)
+	-> Void {
+		this.clear();
+		allocator.dealloc(this.buffer);
+		this.buffer = new [KV?:*mut]();
+		this.primes_index = 0;
+	}
+
+
+
+
+	///////////////////////////////////
+	// iteration
+
+
+	type Iterator = struct {
+		func new = (buffer: [KV?:*]) -> (output: This) {
+			if(buffer.size() != 0){
+				output.current = buffer[0];
+				output.last = buffer[buffer.size() - 1];
+
+				while(output.current.?.* == null && output.atEnd() == false){
+					output.current = unsafe{std.advancePointer(output.current.?)};
+				}
+				
+			}else{
+				output.current = null;
+				output.last = null;
+			}
+
+			return...;
+		}
+		
+		func next = (this mut) -> Void {
+			std.debug.assert(this.atEnd() == false, "Already at end");
+
+			this.current = unsafe{std.advancePointer(this.current.?)};
+
+			while(this.current.?.* == null && this.atEnd() == false){
+				this.current = unsafe{std.advancePointer(this.current.?)};
+			}
+		}
+
+		func get = (this) -> KV* {
+			std.debug.assert(this.atEnd() == false, "Already at end");
+			return &this.current.?.*.?;
+		}
+
+		func atEnd = (this) -> Bool {
+			unsafe{
+				return std.bit.bitCast<{USize}>(this.current) > std.bit.bitCast<{USize}>(this.last);
+			}
+		}
+
+
+		impl std.IIterator {
+			next  = next,
+			get   = get,
+			atEnd = atEnd,
+		}
+
+		impl std.IIteratorRT {
+			next  = next,
+			get   = get,
+			atEnd = atEnd,
+		}
+
+		impl std.IIteratorCT {
+			next  = next,
+			get   = get,
+			atEnd = atEnd,
+		}
+
+
+
+		var current: KV?*? #private;
+		var last: KV?*? #private;
+	}
+
+	type MutIterator = struct {
+		func new = (buffer: [KV?:*mut]) -> (output: This) {
+			if(buffer.size() != 0){
+				output.current = buffer[0];
+				output.last = buffer[buffer.size() - 1];
+
+				while(output.current.?.* == null && output.atEnd() == false){
+					output.current = unsafe{std.advancePointer(output.current.?)};
+				}
+				
+			}else{
+				output.current = null;
+				output.last = null;
+			}
+
+			return...;
+		}
+		
+		func next = (this mut) -> Void {
+			std.debug.assert(this.atEnd() == false, "Already at end");
+
+			this.current = unsafe{std.advancePointer(this.current.?)};
+
+			while(this.current.?.* == null && this.atEnd() == false){
+				this.current = unsafe{std.advancePointer(this.current.?)};
+			}
+		}
+
+		func get = (this) -> KV*mut {
+			std.debug.assert(this.atEnd() == false, "Already at end");
+			return &this.current.?.*.?;
+		}
+
+		func atEnd = (this) -> Bool {
+			unsafe{
+				return std.bit.bitCast<{USize}>(this.current) > std.bit.bitCast<{USize}>(this.last);
+			}
+		}
+
+
+		impl std.IMutIterator {
+			next  = next,
+			get   = get,
+			atEnd = atEnd,
+		}
+
+		impl std.IMutIteratorRT {
+			next  = next,
+			get   = get,
+			atEnd = atEnd,
+		}
+
+		impl std.IMutIteratorCT {
+			next  = next,
+			get   = get,
+			atEnd = atEnd,
+		}
+
+		
+
+		var current: KV?*mut? #private;
+		var last: KV?*mut? #private;
+	}
+
+
+
+	impl std.IIterable{
+		createIterator = (this) -> impl(Iterator:std.IIterator) {
+			return new impl(Iterator:std.IIterator)(this.buffer);
+		},
+		createIterator = (this mut) -> impl(MutIterator:std.IMutIterator) {
+			return new impl(MutIterator:std.IMutIterator)(this.buffer);
+		},
+	}
+
+
+	impl std.IIterableRT{
+		createIterator = (this) -> impl(Iterator:std.IIteratorRT) {
+			return new impl(Iterator:std.IIteratorRT)(this.buffer);
+		},
+		createIterator = (this mut) -> impl(MutIterator:std.IMutIteratorRT) {
+			return new impl(MutIterator:std.IMutIteratorRT)(this.buffer);
+		},
+	}
+
+	impl std.IIterableCT{
+		createIterator = (this) -> impl(Iterator:std.IIteratorCT) {
+			return new impl(Iterator:std.IIteratorCT)(this.buffer);
+		},
+		createIterator = (this mut) -> impl(MutIterator:std.IMutIteratorCT) {
+			return new impl(MutIterator:std.IMutIteratorCT)(this.buffer);
+		},
+	}
+
+
+	type KV = struct {
+		var key: Key;
+		var value: Value;
+	}
+
+
+
+	///////////////////////////////////
+	// private
+
+	func is_allocated = (this) #private -> Bool { return this.buffer.isEmpty() == false; }
+	func needs_to_grow = (this) #private -> Bool { return this.current_size * 2 >= this.buffer.size(); }
+
+	func allocate = (this mut, allocator: std.mem.Allocator<{$$}> mut) #private -> Void <Void> {
+		this.buffer = try allocator.allocDefaultNew<{KV?}>(PRIMES[this.primes_index].*) else { error; };
+	}
+
+
+	func key_to_target_index = (this, key: Key) #private -> USize {
+		return primes_mod((key as impl(Key:Hasher)).hash(), this.primes_index);
+	}
+
+
+	func rehash = (this mut, allocator: std.mem.Allocator<{$$}> mut)
+		#private #ct(std.types.isRuntimeMovable<{KV}>() == false) #rt(std.types.isComptimeMovable<{KV}>() == false)
+	-> Void <Void> {
+		std.debug.assert(this.is_allocated(), "`std.HashMap.rehash` - Cannot rehash if not allocated");
+
+		const old_buffer: [KV?:*mut] = copy this.buffer;
+
+		try this.allocate(allocator) else { error; };
+
+		for(old_buffer) [_; item: KV? mut] {
+			if(item == null){ continue; }
+
+			unsafe{
+				_ = try this.insertAssumeCapacity(move item.?.key, move item.?.value) else { unreachable; };
+			}
+		}
+
+		unsafe{
+			allocator.deallocWithoutDelete(old_buffer);
+		}
+	}
+
+
+	var buffer: [KV?:*mut] #private = new [KV?:*mut]();
+	var current_size: USize #private = 0;
+	var primes_index: USize #private = 0;
+}
+
+
+
+def PRIMES #private = new [USize:30][
+	7,
+	17,
+	31,
+	67,
+	127,
+	257,
+	509,
+	1021,
+	2053,
+	4099,
+	8191,
+	16381,
+	32771,
+	65537,
+	131071,
+	261347,
+	524287,
+	1048573,
+	2097143,
+	4194301,
+	8388617,
+	16777213,
+	33554393,
+	67108859,
+	134217689,
+	268435459,
+	536870909,
+	1073741827,
+	2147483647,
+	4294967279,
+];
+
+// separated out to allow for the optimizer to get rid of the expensive mod operation
+func primes_mod = (hash_value: USize, prime_index: USize) #private -> USize {
+	switch(prime_index){
+		case(0){ return hash_value % 7; }
+		case(1){ return hash_value % 17; }
+		case(2){ return hash_value % 31; }
+		case(3){ return hash_value % 67; }
+		case(4){ return hash_value % 127; }
+		case(5){ return hash_value % 257; }
+		case(6){ return hash_value % 509; }
+		case(7){ return hash_value % 1021; }
+		case(8){ return hash_value % 2053; }
+		case(9){ return hash_value % 4099; }
+		case(10){ return hash_value % 8191; }
+		case(11){ return hash_value % 16381; }
+		case(12){ return hash_value % 32771; }
+		case(13){ return hash_value % 65537; }
+		case(14){ return hash_value % 131071; }
+		case(15){ return hash_value % 261347; }
+		case(16){ return hash_value % 524287; }
+		case(17){ return hash_value % 1048573; }
+		case(18){ return hash_value % 2097143; }
+		case(19){ return hash_value % 4194301; }
+		case(20){ return hash_value % 8388617; }
+		case(21){ return hash_value % 16777213; }
+		case(22){ return hash_value % 33554393; }
+		case(23){ return hash_value % 67108859; }
+		case(24){ return hash_value % 134217689; }
+		case(25){ return hash_value % 268435459; }
+		case(26){ return hash_value % 536870909; }
+		case(27){ return hash_value % 1073741827; }
+		case(28){ return hash_value % 2147483647; }
+		case(29){ return hash_value % 4294967279; }
+		else{ unreachable("Invalid prime"); }
+	}
+}

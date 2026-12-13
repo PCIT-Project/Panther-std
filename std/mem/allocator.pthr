@@ -29,7 +29,7 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 		def NUM_BYTES: USize = std.types.numBytes<{T}>();
 		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
 
-		const new_alloc: [Byte:*] = try this.allocator_impl.alloc(NUM_BYTES, NUM_BYTES_ALIGNMENT) else { error; };
+		const new_alloc: [Byte:*mut] = try this.allocator_impl.alloc(NUM_BYTES, NUM_BYTES_ALIGNMENT) else { error; };
 
 		unsafe{
 			return std.bitCast<{T*uninit}>(new_alloc.data());
@@ -40,7 +40,7 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 		const num_bytes: USize = std.types.numBytes<{T}>() * num_elements;
 		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
 
-		const new_alloc: [Byte:*] = try this.allocator_impl.alloc(num_bytes, NUM_BYTES_ALIGNMENT) else { error; };
+		const new_alloc: [Byte:*mut] = try this.allocator_impl.alloc(num_bytes, NUM_BYTES_ALIGNMENT) else { error; };
 
 		unsafe{
 			return new [std.ManualLifetime<{T}>:*mut](
@@ -49,7 +49,60 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 		}
 	}
 
-	func dealloc = (this mut, ptr: $T*mut) -> Void {
+
+	func allocDefaultNew = <{T: Type}> (this mut)
+		#ct(std.types.isRuntimeDefaultInitializable<{T}>() == false)
+		#rt(std.types.isComptimeDefaultInitializable<{T}>() == false)
+	-> T*mut <Void> {
+		const new_alloc: T*uninit = try this.alloc<{T}>() else { error; };
+
+		when(std.types.isDefaultInitializable<{T}>() == false){
+			when(std.types.isSafeDefaultInitializable<{T}>()){
+				@comptimeError("Must be safe default initializable");
+			}else{
+				@comptimeError("Must be default initializable");
+			}
+		}
+
+		new_alloc.* = new T();
+		return @makeInitPtr(new_alloc);
+	}
+
+	func allocDefaultNew = <{T: Type}> (this, num_elements: USize)
+		#ct(std.types.isRuntimeDefaultInitializable<{T}>() == false)
+		#rt(std.types.isComptimeDefaultInitializable<{T}>() == false)
+	-> [T:*mut] <Void> {
+		const new_alloc: [std.ManualLifetime<{T}>:*mut] = try this.alloc<{T}>(num_elements) else { error; };
+
+		when(std.types.isDefaultInitializable<{T}>() == false){
+			when(std.types.isSafeDefaultInitializable<{T}>()){
+				@comptimeError("Must be safe default initializable");
+			}else{
+				@comptimeError("Must be default initializable");
+			}
+		}
+
+		when(std.types.isTriviallyDefaultInitializable<{T}>()){
+			return unsafe{std.bitCast<{[T:*mut]}>(new_alloc)};
+			
+		}else{
+			unsafe{
+				for(new_alloc) [_; elem: std.ManualLifetime<{T}> mut] {
+					elem.getUninit().* = new T();
+				}
+
+				return std.bitCast<{[T:*mut]}>(new_alloc);
+			}
+			
+		}
+	}
+
+
+
+
+	func dealloc = (this mut, ptr: $T*mut)
+		#ct(std.types.isRuntimeDeletable<{T}>() == false) #rt(std.types.isComptimeDeletable<{T}>() == false)
+	-> Void {
 		when(std.types.isTriviallyDeletable<{T}>() == false){
 			unsafe{ delete ptr.*; }
 		}
@@ -62,7 +115,9 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 			++ " or did you mean to call `.deallocWithoutDelete()` instead?"
 	);
 
-	func dealloc = (this mut, buffer: [$T:*mut]) -> Void {
+	func dealloc = (this mut, buffer: [$T:*mut])
+		#ct(std.types.isRuntimeDeletable<{T}>() == false) #rt(std.types.isComptimeDeletable<{T}>() == false)
+	-> Void {
 		when(std.types.isTriviallyDeletable<{T}>() == false){
 			for(buffer) [_; item: T mut] {
 				unsafe{ delete item; }
@@ -156,7 +211,7 @@ type AllocatorRT = struct <{TargetAllocatorRTType: Type}> {
 		def NUM_BYTES: USize = std.types.numBytes<{T}>();
 		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
 
-		const new_alloc: [Byte:*] = try this.allocator_impl.alloc(NUM_BYTES, NUM_BYTES_ALIGNMENT) else { error; };
+		const new_alloc: [Byte:*mut] = try this.allocator_impl.alloc(NUM_BYTES, NUM_BYTES_ALIGNMENT) else { error; };
 
 		unsafe{
 			return std.bitCast<{T*uninit}>(new_alloc.data());
@@ -167,7 +222,7 @@ type AllocatorRT = struct <{TargetAllocatorRTType: Type}> {
 		const num_bytes: USize = std.types.numBytes<{T}>() * num_elements;
 		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
 
-		const new_alloc: [Byte:*] = try this.allocator_impl.alloc(num_bytes, NUM_BYTES_ALIGNMENT) else { error; };
+		const new_alloc: [Byte:*mut] = try this.allocator_impl.alloc(num_bytes, NUM_BYTES_ALIGNMENT) else { error; };
 
 		unsafe{
 			return new [std.ManualLifetime<{T}>:*mut](
@@ -175,6 +230,49 @@ type AllocatorRT = struct <{TargetAllocatorRTType: Type}> {
 			);
 		}
 	}
+
+
+	func allocDefaultNew = <{T: Type}> (this mut) #rt -> T*mut <Void> {
+		const new_alloc: T*uninit = try this.alloc<{T}>() else { error; };
+
+		when(std.types.isDefaultInitializable<{T}>() == false){
+			when(std.types.isSafeDefaultInitializable<{T}>()){
+				@comptimeError("Must be safe default initializable");
+			}else{
+				@comptimeError("Must be default initializable");
+			}
+		}
+
+		new_alloc.* = new T();
+		return @makeInitPtr(new_alloc);
+	}
+
+	func allocDefaultNew = <{T: Type}> (this, num_elements: USize) #rt -> [T:*mut] <Void> {
+		const new_alloc: [std.ManualLifetime<{T}>:*mut] = try this.alloc<{T}>(num_elements) else { error; };
+
+		when(std.types.isDefaultInitializable<{T}>() == false){
+			when(std.types.isSafeDefaultInitializable<{T}>()){
+				@comptimeError("Must be safe default initializable");
+			}else{
+				@comptimeError("Must be default initializable");
+			}
+		}
+
+		when(std.types.isTriviallyDefaultInitializable<{T}>()){
+			return unsafe{std.bitCast<{[T:*mut]}>(new_alloc)};
+			
+		}else{
+			unsafe{
+				for(new_alloc) [_; elem: std.ManualLifetime<{T}> mut] {
+					elem.getUninit().* = new T();
+				}
+
+				return std.bitCast<{[T:*mut]}>(new_alloc);
+			}
+			
+		}
+	}
+
 
 	func dealloc = (this mut, ptr: $T*mut) #rt -> Void {
 		when(std.types.isTriviallyDeletable<{T}>() == false){
@@ -273,7 +371,7 @@ type AllocatorCT = struct <{TargetAllocatorCTType: Type = impl(*mut:std.mem.IAll
 		def NUM_BYTES: USize = std.types.numBytes<{T}>();
 		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
 
-		const new_alloc: [Byte:*] = try this.allocator_impl.alloc(num_bytes, NUM_BYTES_ALIGNMENT) else { error; };
+		const new_alloc: [Byte:*mut] = try this.allocator_impl.alloc(num_bytes, NUM_BYTES_ALIGNMENT) else { error; };
 
 		unsafe{
 			return std.bitCast<{T*uninit}>(this.allocator_impl.alloc(NUM_BYTES, NUM_BYTES_ALIGNMENT).data());
@@ -284,7 +382,7 @@ type AllocatorCT = struct <{TargetAllocatorCTType: Type = impl(*mut:std.mem.IAll
 		const num_bytes: USize = std.types.numBytes<{T}>() * num_elements;
 		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
 
-		const new_alloc: [Byte:*] = try this.allocator_impl.alloc(num_bytes, NUM_BYTES_ALIGNMENT) else { error; };
+		const new_alloc: [Byte:*mut] = try this.allocator_impl.alloc(num_bytes, NUM_BYTES_ALIGNMENT) else { error; };
 
 		unsafe{
 			return new [std.ManualLifetime<{T}>:*mut](
@@ -292,6 +390,49 @@ type AllocatorCT = struct <{TargetAllocatorCTType: Type = impl(*mut:std.mem.IAll
 			);
 		}
 	}
+
+
+	func allocDefaultNew = <{T: Type}> (this mut) #ct -> T*mut <Void> {
+		const new_alloc: T*uninit = try this.alloc<{T}>() else { error; };
+
+		when(std.types.isDefaultInitializable<{T}>() == false){
+			when(std.types.isSafeDefaultInitializable<{T}>()){
+				@comptimeError("Must be safe default initializable");
+			}else{
+				@comptimeError("Must be default initializable");
+			}
+		}
+
+		new_alloc.* = new T();
+		return @makeInitPtr(new_alloc);
+	}
+
+	func allocDefaultNew = <{T: Type}> (this, num_elements: USize) #ct -> [T:*mut] <Void> {
+		const new_alloc: [std.ManualLifetime<{T}>:*mut] = try this.alloc<{T}>(num_elements) else { error; };
+
+		when(std.types.isDefaultInitializable<{T}>() == false){
+			when(std.types.isSafeDefaultInitializable<{T}>()){
+				@comptimeError("Must be safe default initializable");
+			}else{
+				@comptimeError("Must be default initializable");
+			}
+		}
+
+		when(std.types.isTriviallyDefaultInitializable<{T}>()){
+			return unsafe{std.bitCast<{[T:*mut]}>(new_alloc)};
+			
+		}else{
+			unsafe{
+				for(new_alloc) [_; elem: std.ManualLifetime<{T}> mut] {
+					elem.getUninit().* = new T();
+				}
+
+				return std.bitCast<{[T:*mut]}>(new_alloc);
+			}
+			
+		}
+	}
+
 
 	func dealloc = (this mut, ptr: $T*mut) #ct -> Void {
 		when(std.types.isTriviallyDeletable<{T}>() == false){
