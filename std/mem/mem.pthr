@@ -63,6 +63,22 @@ func equals = (lhs: [$T:*;$TERMINATOR], rhs: [T:*;TERMINATOR]) -> Bool {
 }
 
 
+// TODO(FUTURE): optimize
+func memset = (buffer: [Byte:*mut], byte_value: Byte) -> Void {
+	for(buffer) [_; byte: Byte mut] {
+		byte = copy byte_value;
+	}
+}
+
+
+func trivialDefaultInitZero = <{T: Type}> () -> (output: T) {
+	@comptimeAssert(std.types.isTriviallyDefaultInitializable<{T}>(), "must be trivially-default-initializable");
+
+	std.mem.memset(std.asBuffer(unsafe{ std.bitCast<{T*mut}>(&output) }), 0);
+	output = new T();
+	return...;
+}
+
 
 
 

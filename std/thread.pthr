@@ -1,0 +1,44 @@
+////////////////////////////////////////////////////////////////////////////////////
+//                                                                                //
+// Part of Panther-STD, under the BSD 1-Clause License with PCIT Exceptions.      //
+// You may not use this file except in compliance with the License.               //
+// See `https://github.com/PCIT-Project/Panther-std/blob/main/LICENSE`for info.   //
+//                                                                                //
+////////////////////////////////////////////////////////////////////////////////////
+
+
+@setModuleName("std.thread");
+
+def std #private = @import("std");
+
+
+when switch(@config.platform){
+	case(std.Platform.FREESTANDING){
+		func numCPUs = () = delete("This function is unsupported on Frestanding platform");
+
+	}case(std.Platform.LINUX){
+		func numCPUs = () #rt -> UI32 {
+			var num: UI32 = 0;
+
+			const cpu_set: std.platform.linux.CpuSet = try std.platform.linux.schedGetAffinity(0) else<_> {
+				unreachable;
+			};
+
+			for(cpu_set as [UInt:*]) [_; bitfield: UInt] {
+				num += std.popCount(bitfield) as UI32;
+			}
+
+			return move num;
+		}
+
+	}case(std.Platform.PANTHER_VM){
+		func numCPUs = () #rt -> UI32 {
+			return std.platform.pantherVM.numCPUs();
+		}
+
+	}case(std.Platform.WINDOWS){
+		func numCPUs = () #rt -> UI32 {
+			return std.platform.windows.native.NtCurrentPeb().NumberOfProcessors;
+		}
+	}
+}

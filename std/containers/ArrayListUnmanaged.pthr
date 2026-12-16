@@ -88,16 +88,10 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 			#ct(std.types.isRuntimeMovable<{T}>() == false)
 			#rt(std.types.isComptimeMovable<{T}>() == false)
 			#unsafe
-		-> (output: This) <Void> {
-			output = new This();
-			try output.reserve(this.capacity(), allocator) else { error; };
-			output.current_size = copy this.current_size;
-
+		-> (output: This) {
 			unsafe{
-				std.mem.moveBuffer(output as [T:*mut], this as [T:*mut]);
+				output = new This(move this.buffer, move this.current_size);
 			}
-
-			allocator.dealloc(this.buffer);
 
 			return...;
 		}
@@ -510,6 +504,12 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 
 	///////////////////////////////////
 	// private
+
+	func new = (buffer: [std.ManualLifetime<{T}>:*mut] in, current_size: USize in) #private -> (output: This) {
+		output.buffer = forward buffer;
+		output.current_size = forward current_size;
+		return...;
+	}
 
 	var buffer: [std.ManualLifetime<{T}>:*mut] #private;
 	var current_size: USize #private;

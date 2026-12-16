@@ -41,9 +41,9 @@ type HashMap = struct <{Key: Type, Value: Type, AllocatorImpl: Type, Hasher: Typ
 			#ct(std.types.isRuntimeCopyable<{KV}>() == false)
 			#rt(std.types.isComptimeCopyable<{KV}>() == false)
 			#unsafe(std.types.isSafeCopyable<{KV}>() == false)
-		-> (output: This) {
+		-> (output: This) <Void> {
 			unsafe{
-				output.unmanaged = try this.unmanaged.copyUnmanaged(this.allocator) else { unreachable; };
+				output.unmanaged = try this.unmanaged.copyUnmanaged(this.allocator) else { error; };
 			}
 			output.allocator = copy this.allocator;
 			return...;

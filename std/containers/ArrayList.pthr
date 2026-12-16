@@ -58,9 +58,9 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 			#ct(std.types.isRuntimeCopyable<{T}>() == false)
 			#rt(std.types.isComptimeCopyable<{T}>() == false)
 			#unsafe(std.types.isSafeCopyable<{T}>() == false)
-		-> (output: This) {
+		-> (output: This) <Void> {
 			unsafe{
-				output.unmanaged = try this.unmanaged.copyUnmanaged(this.allocator) else { unreachable; };
+				output.unmanaged = try this.unmanaged.copyUnmanaged(this.allocator) else { error; };
 			}
 			output.allocator = copy this.allocator;
 			return...;
@@ -78,9 +78,7 @@ type ArrayList = struct <{T: Type, AllocatorImpl: Type}> {
 			#unsafe(std.types.isSafeMovable<{T}>() == false)
 		-> (output: This) {
 			unsafe{
-				output.unmanaged = try this.unmanaged.destructiveMoveUnmanaged(this.allocator) else {
-					unreachable;
-				};
+				output.unmanaged = this.unmanaged.destructiveMoveUnmanaged(this.allocator);
 			}
 			output.allocator = copy this.allocator;
 			return...;

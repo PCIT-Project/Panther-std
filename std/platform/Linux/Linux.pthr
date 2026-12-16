@@ -17,6 +17,8 @@ def native = @import("./native.pthr");
 ///////////////////////////////////
 // types
 
+type PID = alias #distinct CInt; // pid_t
+
 type FileDescriptor = alias #distinct CInt;
 type Offset = alias #distinct I64; // off_t
 
@@ -33,6 +35,11 @@ type Dirent64 = struct #ordered {
 	var \"type": UI8; // File type
 	var name: [Char:1]; // actually an array of 
 }
+
+
+	
+// TODO(NOW): UInt, #distinct
+type CpuSet = alias #distinct [UInt:128/std.types.numBytes<{UInt}>()]; // cpu_set_t
 
 
 //////////////////////////////////////////////////////////////////////
@@ -270,6 +277,24 @@ func open = (path: [Char:*;'\0'], flags: O, mode: Mode) #rt -> FileDescriptor <E
 
 		const e: Errno = native.calcErrno(res);
 		if(e == Errno.SUCCESS){ return res as FileDescriptor; }
+		error copy e;
+	}
+}
+
+
+func schedGetAffinity = (pid: PID) #rt -> (output: CpuSet) <Errno> {
+	output = std.mem.trivialDefaultInitZero<{CpuSet}>();
+
+	unsafe{
+		const res: UI64 = native.syscall(
+			native.SyscallCode.SCHED_GETAFFINITY,
+			pid as UI64,
+			std.types.numBytes<{CpuSet}>() as UI64,
+			std.bitCast<{UI64}>(&output)
+		);
+
+		const e: Errno = native.calcErrno(res);
+		if(e == Errno.SUCCESS){ return...; }
 		error copy e;
 	}
 }

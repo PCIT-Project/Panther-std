@@ -47,6 +47,7 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 			#unsafe(std.types.isSafeCopyable<{KV}>() == false)
 		-> (output: This) <Void> {
 			output = new This();
+
 			output.current_size = copy this.current_size;
 			output.primes_index = copy this.primes_index;
 			output.buffer       = try allocator.allocDefaultNew<{KV?}>(PRIMES[this.primes_index].*) else { error; };
@@ -69,13 +70,9 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 			#rt(std.types.isComptimeMovable<{KV}>() == false)
 			#unsafe
 		-> (output: This) {
-			output = new This();
-			output.current_size = copy this.current_size;
-			output.primes_index = copy this.primes_index;
-			output.buffer       = copy this.buffer;
-
-			allocator.dealloc(this.buffer);
-
+			unsafe{
+				output = new This(move this.buffer, move this.current_size, move this.primes_index);
+			}
 			return...;
 		}
 
@@ -363,7 +360,7 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 		func new = (buffer: [KV?:*]) -> (output: This) {
 			if(buffer.size() != 0){
 				output.current = buffer[0];
-				output.last = buffer[buffer.size() - 1];
+				output.last = unsafe{ std.advancePointer(buffer[buffer.size() - 1]) };
 
 				while(output.current.?.* == null && output.atEnd() == false){
 					output.current = unsafe{std.advancePointer(output.current.?)};
@@ -394,7 +391,7 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 
 		func atEnd = (this) -> Bool {
 			unsafe{
-				return std.bit.bitCast<{USize}>(this.current) > std.bit.bitCast<{USize}>(this.last);
+				return std.bit.bitCast<{USize}>(this.current) >= std.bit.bitCast<{USize}>(this.last);
 			}
 		}
 
@@ -427,7 +424,7 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 		func new = (buffer: [KV?:*mut]) -> (output: This) {
 			if(buffer.size() != 0){
 				output.current = buffer[0];
-				output.last = buffer[buffer.size() - 1];
+				output.last = unsafe{ std.advancePointer(buffer[buffer.size() - 1]) };
 
 				while(output.current.?.* == null && output.atEnd() == false){
 					output.current = unsafe{std.advancePointer(output.current.?)};
@@ -458,7 +455,7 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 
 		func atEnd = (this) -> Bool {
 			unsafe{
-				return std.bit.bitCast<{USize}>(this.current) > std.bit.bitCast<{USize}>(this.last);
+				return std.bit.bitCast<{USize}>(this.current) >= std.bit.bitCast<{USize}>(this.last);
 			}
 		}
 
@@ -527,6 +524,15 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 
 	///////////////////////////////////
 	// private
+
+	func new = (buffer: [KV?:*mut] in, current_size: USize in, primes_index: USize in) #private -> (output: This) {
+		output.buffer = forward buffer;
+		output.current_size = forward current_size;
+		output.primes_index = forward primes_index;
+		return...;
+	}
+
+
 
 	func is_allocated = (this) #private -> Bool { return this.buffer.isEmpty() == false; }
 	func needs_to_grow = (this) #private -> Bool { return this.current_size * 2 >= this.buffer.size(); }

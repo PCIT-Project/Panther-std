@@ -1,6 +1,15 @@
 # Change Log
 
 <!---------------------------------->
+<a name="v0.0.85.0"></a>
+## v0.0.85.0
+- Added module `thread`
+	- Added `numCPUs`
+- Added `mem.memset`
+- Added `mem.trivialDefaultInitZero`
+
+
+<!---------------------------------->
 <a name="v0.0.84.0"></a>
 ## v0.0.84.0
 - Added `HashMap`

@@ -15,6 +15,9 @@ def std #private = @import("std");
 type FileHandle = alias UI32;
 
 
+func pantherVMFileWrite = (
+	file_handle: FileHandle, str_data: Char*, str_size: USize, ERR: UI32*mut
+) #callConv(@pthr.CallingConvention.C) -> Bool = extern(@pthr.Language.C);
 
 func pantherVMMemPageAlloc = (size: USize, alignment: UI32) #callConv(@pthr.CallingConvention.C) -> RawPtr =
 	extern(@pthr.Language.C);
@@ -24,6 +27,4 @@ func pantherVMMemPageDealloc = (
 ) #callConv(@pthr.CallingConvention.C) -> Bool = extern(@pthr.Language.C);
 
 
-func pantherVMFileWrite = (
-	file_handle: FileHandle, str_data: Char*, str_size: USize, ERR: UI32*mut
-) #callConv(@pthr.CallingConvention.C) -> Bool = extern(@pthr.Language.C);
+func pantherVMNumCPUs = () #callConv(@pthr.CallingConvention.C) -> UI32 = extern(@pthr.Language.C);
