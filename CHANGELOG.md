@@ -1,6 +1,12 @@
 # Change Log
 
 <!---------------------------------->
+<a name="v0.0.86.0"></a>
+## v0.0.86.0
+- Added `heap.GeneralArenaAllocator`
+
+
+<!---------------------------------->
 <a name="v0.0.85.0"></a>
 ## v0.0.85.0
 - Added module `thread`

@@ -299,5 +299,4 @@ type GeneralAllocator = struct {
 
 	def NUM_BUCKETS: BucketIndex #private = calculate_bucket(std.heap.pageSize() / 4) + 1;
 	var buckets: [Bucket:NUM_BUCKETS] #private;
-
 }
