@@ -1,6 +1,12 @@
 # Change Log
 
 <!---------------------------------->
+<a name="v0.0.87.0"></a>
+## v0.0.87.0
+- Updated to reflect updates in [PCIT-CPP v0.0.451.0](https://github.com/PCIT-Project/PCIT-CPP/blob/main/CHANGELOG.md#v0.0.451.0)
+
+
+<!---------------------------------->
 <a name="v0.0.86.0"></a>
 ## v0.0.86.0
 - Added `heap.GeneralArenaAllocator`

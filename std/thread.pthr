@@ -38,7 +38,7 @@ when switch(@config.platform){
 
 	}case(std.Platform.WINDOWS){
 		func numCPUs = () #rt -> UI32 {
-			return std.platform.windows.native.NtCurrentPeb().NumberOfProcessors;
+			return std.platform.windows.native.NtCurrentPeb().NumberOfProcessors as UI32;
 		}
 	}
 }

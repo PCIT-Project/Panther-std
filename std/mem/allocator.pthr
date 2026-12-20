@@ -17,15 +17,30 @@ def std #private = @import("std");
 // Allocator
 
 
-type Allocator = struct <{TargetAllocatorType: Type}> {
-	func new = (allocator_impl: impl*mut(TargetAllocatorType:std.mem.IAllocator)) -> (output: This) {
+type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool}>
+	#comptimeAssert(CT || RT, "Must be CT || RT")
+{
+	when(CT){
+		when(RT){
+			type AllocatorImpl = alias std.mem.IAllocator;
+		}else{
+			type AllocatorImpl = alias std.mem.IAllocatorCT;
+		}
+	}else{
+		type AllocatorImpl = alias std.mem.IAllocatorRT;
+	}
+
+
+
+	func new = (allocator_impl: impl*mut(TargetAllocatorType:AllocatorImpl)) #ct(RT == false) #rt(CT == false)
+	-> (output: This) {
 		output.allocator_impl = copy allocator_impl;
 		return...;
 	}
 
 	
 
-	func alloc = <{T: Type}> (this mut) -> T*uninit <Void> {
+	func alloc = <{T: Type}> (this mut) #ct(RT == false) #rt(CT == false) -> T*uninit <Void> {
 		def NUM_BYTES: USize = std.types.numBytes<{T}>();
 		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
 
@@ -36,7 +51,8 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 		}
 	}
 
-	func alloc = <{T: Type}> (this, num_elements: USize) -> [std.ManualLifetime<{T}>:*mut] <Void> {
+	func alloc = <{T: Type}> (this, num_elements: USize) #ct(RT == false) #rt(CT == false)
+	-> [std.ManualLifetime<{T}>:*mut] <Void> {
 		const num_bytes: USize = std.types.numBytes<{T}>() * num_elements;
 		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
 
@@ -51,8 +67,8 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 
 
 	func allocDefaultNew = <{T: Type}> (this mut)
-		#ct(std.types.isRuntimeDefaultInitializable<{T}>() == false)
-		#rt(std.types.isComptimeDefaultInitializable<{T}>() == false)
+		#ct(RT == false || std.types.isRuntimeDefaultInitializable<{T}>() == false)
+		#rt(CT == false || std.types.isComptimeDefaultInitializable<{T}>() == false)
 	-> T*mut <Void> {
 		const new_alloc: T*uninit = try this.alloc<{T}>() else { error; };
 
@@ -69,8 +85,8 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 	}
 
 	func allocDefaultNew = <{T: Type}> (this, num_elements: USize)
-		#ct(std.types.isRuntimeDefaultInitializable<{T}>() == false)
-		#rt(std.types.isComptimeDefaultInitializable<{T}>() == false)
+		#ct(RT == false || std.types.isRuntimeDefaultInitializable<{T}>() == false)
+		#rt(CT == false || std.types.isComptimeDefaultInitializable<{T}>() == false)
 	-> [T:*mut] <Void> {
 		const new_alloc: [std.ManualLifetime<{T}>:*mut] = try this.alloc<{T}>(num_elements) else { error; };
 
@@ -101,7 +117,8 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 
 
 	func dealloc = (this mut, ptr: $T*mut)
-		#ct(std.types.isRuntimeDeletable<{T}>() == false) #rt(std.types.isComptimeDeletable<{T}>() == false)
+		#ct(RT == false || std.types.isRuntimeDeletable<{T}>() == false)
+		#rt(CT == false || std.types.isComptimeDeletable<{T}>() == false)
 	-> Void {
 		when(std.types.isTriviallyDeletable<{T}>() == false){
 			unsafe{ delete ptr.*; }
@@ -116,7 +133,8 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 	);
 
 	func dealloc = (this mut, buffer: [$T:*mut])
-		#ct(std.types.isRuntimeDeletable<{T}>() == false) #rt(std.types.isComptimeDeletable<{T}>() == false)
+		#ct(RT == false || std.types.isRuntimeDeletable<{T}>() == false)
+		#rt(CT == false || std.types.isComptimeDeletable<{T}>() == false)
 	-> Void {
 		when(std.types.isTriviallyDeletable<{T}>() == false){
 			for(buffer) [_; item: T mut] {
@@ -133,19 +151,19 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 	}
 
 
-	func deallocWithoutDelete = (this mut, ptr: $T*) #unsafe -> Void {
+	func deallocWithoutDelete = (this mut, ptr: $T*) #unsafe #ct(RT == false) #rt(CT == false) -> Void {
 		unsafe{
 			this.allocator_impl.dealloc(std.asBuffer(ptr), std.types.numAlignBytes<{T}>());
 		}
 	}
 
-	func deallocWithoutDelete = (this mut, ptr: $T*uninit) #unsafe -> Void {
+	func deallocWithoutDelete = (this mut, ptr: $T*uninit) #unsafe #ct(RT == false) #rt(CT == false) -> Void {
 		unsafe{
 			this.allocator_impl.dealloc(std.asBuffer(std.bitCast<{T*}>(ptr), std.types.numAlignBytes<{T}>()));
 		}
 	}
 
-	func deallocWithoutDelete = (this mut, buffer: [$T:*mut]) #unsafe -> Void {
+	func deallocWithoutDelete = (this mut, buffer: [$T:*mut]) #unsafe #ct(RT == false) #rt(CT == false) -> Void {
 		unsafe{
 			this.allocator_impl.dealloc(
 				new [Byte:*](std.bitCast<{Byte*}>(buffer.data()), buffer.size() * std.types.numBytes<{T}>()),
@@ -156,7 +174,7 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 
 
 
-	func allocResize = (this, buffer: [$Ptr:*], new_size: USize) -> Void <Void> {
+	func allocResize = (this, buffer: [$Ptr:*], new_size: USize) #ct(RT == false) #rt(CT == false) -> Void <Void> {
 		unsafe{
 			const byte_buffer = new [Byte:*](std.bitCast<{Byte*}>(buffer.data()), buffer.size());
 			try this.allocator_impl.allocResize(byte_buffer, std.types.numAlignBytes<{Ptr}>(), new_size) else {
@@ -165,22 +183,25 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 		}
 	}
 
-	func allocResize = (this, ptr: $Ptr*, new_size: USize) -> Void <Void> {
+	func allocResize = (this, ptr: $Ptr*, new_size: USize) #ct(RT == false) #rt(CT == false) -> Void <Void> {
 		this.allocResize(new [Ptr:*](copy ptr, 1), std.types.numAlignBytes<{Ptr}>(), new_size);
 	}
 
 
 
-	impl std.mem.IAllocator {
-		alloc = (this mut, size: USize, alignment: UI32) -> [Byte:*mut] <Void> {
+
+
+	impl AllocatorImpl {
+		alloc = (this mut, size: USize, alignment: UI32) #ct(RT == false) #rt(CT == false) -> [Byte:*mut] <Void> {
 			return try this.allocator_impl.alloc(size, alignment) else { error; };
 		},
 
-		allocResize = (this mut, buffer: [Byte:*], alignment: UI32, new_size: USize) -> Void <Void> {
+		allocResize = (this mut, buffer: [Byte:*], alignment: UI32, new_size: USize) #ct(RT == false) #rt(CT == false)
+		-> Void <Void> {
 			try this.allocator_impl.allocResize(buffer, alignment, new_size) else { error; };
 		},
 
-		dealloc = (this mut, buffer: [Byte:*], alignment: UI32) -> Void {
+		dealloc = (this mut, buffer: [Byte:*], alignment: UI32) #ct(RT == false) #rt(CT == false) -> Void {
 			this.allocator_impl.dealloc(buffer, alignment);
 		},
 	}
@@ -190,325 +211,5 @@ type Allocator = struct <{TargetAllocatorType: Type}> {
 	//////////////////////////////////////////////////////////////////////
 	// private
 
-	var allocator_impl: impl*mut(TargetAllocatorType:std.mem.IAllocator) #private;
-}
-
-
-
-//////////////////////////////////////////////////////////////////////
-// AllocatorRT
-
-type AllocatorRT = struct <{TargetAllocatorRTType: Type}> {
-	func new = (allocator_impl: impl*mut(TargetAllocatorRTType:std.mem.IAllocatorRT)) #rt -> (output: This) {
-		output.allocator_impl = copy allocator_impl;
-		return...;
-	}
-
-
-	
-
-	func alloc = <{T: Type}> (this mut) #rt -> T*uninit {
-		def NUM_BYTES: USize = std.types.numBytes<{T}>();
-		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
-
-		const new_alloc: [Byte:*mut] = try this.allocator_impl.alloc(NUM_BYTES, NUM_BYTES_ALIGNMENT) else { error; };
-
-		unsafe{
-			return std.bitCast<{T*uninit}>(new_alloc.data());
-		}
-	}
-
-	func alloc = <{T: Type}> (this, num_elements: USize) #rt -> [std.ManualLifetime<{T}>:*mut] <Void> {
-		const num_bytes: USize = std.types.numBytes<{T}>() * num_elements;
-		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
-
-		const new_alloc: [Byte:*mut] = try this.allocator_impl.alloc(num_bytes, NUM_BYTES_ALIGNMENT) else { error; };
-
-		unsafe{
-			return new [std.ManualLifetime<{T}>:*mut](
-				std.bitCast<{std.ManualLifetime<{T}>*mut}>(new_alloc.data()), copy num_elements
-			);
-		}
-	}
-
-
-	func allocDefaultNew = <{T: Type}> (this mut) #rt -> T*mut <Void> {
-		const new_alloc: T*uninit = try this.alloc<{T}>() else { error; };
-
-		when(std.types.isDefaultInitializable<{T}>() == false){
-			when(std.types.isSafeDefaultInitializable<{T}>()){
-				@comptimeError("Must be safe default initializable");
-			}else{
-				@comptimeError("Must be default initializable");
-			}
-		}
-
-		new_alloc.* = new T();
-		return @makeInitPtr(new_alloc);
-	}
-
-	func allocDefaultNew = <{T: Type}> (this, num_elements: USize) #rt -> [T:*mut] <Void> {
-		const new_alloc: [std.ManualLifetime<{T}>:*mut] = try this.alloc<{T}>(num_elements) else { error; };
-
-		when(std.types.isDefaultInitializable<{T}>() == false){
-			when(std.types.isSafeDefaultInitializable<{T}>()){
-				@comptimeError("Must be safe default initializable");
-			}else{
-				@comptimeError("Must be default initializable");
-			}
-		}
-
-		when(std.types.isTriviallyDefaultInitializable<{T}>()){
-			return unsafe{std.bitCast<{[T:*mut]}>(new_alloc)};
-			
-		}else{
-			unsafe{
-				for(new_alloc) [_; elem: std.ManualLifetime<{T}> mut] {
-					elem.getUninit().* = new T();
-				}
-
-				return std.bitCast<{[T:*mut]}>(new_alloc);
-			}
-			
-		}
-	}
-
-
-	func dealloc = (this mut, ptr: $T*mut) #rt -> Void {
-		when(std.types.isTriviallyDeletable<{T}>() == false){
-			unsafe{ delete ptr.*; }
-		}
-
-		this.allocator_impl.dealloc(std.asBuffer(ptr), std.types.numAlignBytes<{T}>());
-	}
-
-	func dealloc = (this mut, buffer: [$T:*mut]) #rt -> Void {
-		when(std.types.isTriviallyDeletable<{T}>() == false){
-			for(buffer) [_; item: T mut] {
-				unsafe{
-					delete item;
-				}
-			}
-		}
-
-		unsafe{
-			this.allocator_impl.dealloc(
-				new [Byte:*](std.bitCast<{Byte*}>(buffer.data()), buffer.size() * std.types.numBytes<{T}>()),
-				std.types.numAlignBytes<{T}>()
-			);
-		}
-	}
-
-
-	func deallocWithoutDelete = (this mut, ptr: $T*) #unsafe #rt -> Void {
-		this.allocator_impl.dealloc(std.asBuffer(ptr), std.types.numAlignBytes<{T}>());
-	}
-
-	func deallocWithoutDelete = (this mut, ptr: $T*uninit) #unsafe #rt -> Void {
-		this.allocator_impl.dealloc(std.asBuffer(std.bitCast<{T*}>(ptr)), std.types.numAlignBytes<{T}>());
-	}
-
-	func deallocWithoutDelete = (this mut, buffer: [$T:*mut]) #unsafe #rt -> Void {
-		this.allocator_impl.dealloc(
-			new [Byte:*](std.bitCast<{Byte*}>(buffer.data()), buffer.size() * std.types.numBytes<{T}>()),
-			std.types.numAlignBytes<{T}>()
-		);
-	}
-
-
-	func allocResize = (this, buffer: [$Ptr:*], new_size: USize) #rt -> Void <Void> {
-		unsafe{
-			const byte_buffer = new [Byte:*](std.bitCast<{Byte*}>(buffer.data()), buffer.size());
-			try this.allocator_impl.allocResize(byte_buffer, std.types.numAlignBytes<{Ptr}>(), new_size) else {
-				error;
-			};
-		}
-	}
-
-	func allocResize = (this, ptr: $Ptr*, new_size: USize) #rt -> Void <Void> {
-		this.allocResize(new [Ptr:*](copy ptr, 1), std.types.numAlignBytes<{Ptr}>(), new_size);
-	}
-
-
-
-	impl std.mem.IAllocatorRT {
-		alloc = (this mut, size: USize, alignment: UI32) #rt -> [Byte:*mut] <Void> {
-			return try this.allocator_impl.alloc(size, alignment) else { error; };
-		},
-
-		allocResize = (this mut, buffer: [Byte:*], alignment: UI32, new_size: USize) #rt -> Void <Void> {
-			try this.allocator_impl.allocResize(buffer, alignment, new_size) else { error; };
-		},
-
-		dealloc = (this mut, buffer: [Byte:*], alignment: UI32) #rt -> Void {
-			this.allocator_impl.dealloc(buffer, alignment);
-		},
-	}
-
-
-
-	//////////////////////////////////////////////////////////////////////
-	// private
-
-	var allocator_impl: impl*mut(TargetAllocatorRTType:std.mem.IAllocatorRT) #private;
-}
-
-
-
-//////////////////////////////////////////////////////////////////////
-// AllocatorCT
-
-type AllocatorCT = struct <{TargetAllocatorCTType: Type = impl(*mut:std.mem.IAllocatorCT)}> {
-	func new = (allocator_impl: impl*mut(TargetAllocatorCTType:std.mem.IAllocatorCT)) -> (output: This) {
-		output.allocator_impl = copy allocator_impl;
-		return...;
-	}
-
-
-	
-
-	func alloc = <{T: Type}> (this mut) #ct -> T*uninit <Void> {
-		def NUM_BYTES: USize = std.types.numBytes<{T}>();
-		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
-
-		const new_alloc: [Byte:*mut] = try this.allocator_impl.alloc(num_bytes, NUM_BYTES_ALIGNMENT) else { error; };
-
-		unsafe{
-			return std.bitCast<{T*uninit}>(this.allocator_impl.alloc(NUM_BYTES, NUM_BYTES_ALIGNMENT).data());
-		}
-	}
-
-	func alloc = <{T: Type}> (this, num_elements: USize) #ct -> [std.ManualLifetime<{T}>:*mut] <Void> {
-		const num_bytes: USize = std.types.numBytes<{T}>() * num_elements;
-		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
-
-		const new_alloc: [Byte:*mut] = try this.allocator_impl.alloc(num_bytes, NUM_BYTES_ALIGNMENT) else { error; };
-
-		unsafe{
-			return new [std.ManualLifetime<{T}>:*mut](
-				std.bitCast<{std.ManualLifetime<{T}>*mut}>(new_alloc.data()), copy num_elements
-			);
-		}
-	}
-
-
-	func allocDefaultNew = <{T: Type}> (this mut) #ct -> T*mut <Void> {
-		const new_alloc: T*uninit = try this.alloc<{T}>() else { error; };
-
-		when(std.types.isDefaultInitializable<{T}>() == false){
-			when(std.types.isSafeDefaultInitializable<{T}>()){
-				@comptimeError("Must be safe default initializable");
-			}else{
-				@comptimeError("Must be default initializable");
-			}
-		}
-
-		new_alloc.* = new T();
-		return @makeInitPtr(new_alloc);
-	}
-
-	func allocDefaultNew = <{T: Type}> (this, num_elements: USize) #ct -> [T:*mut] <Void> {
-		const new_alloc: [std.ManualLifetime<{T}>:*mut] = try this.alloc<{T}>(num_elements) else { error; };
-
-		when(std.types.isDefaultInitializable<{T}>() == false){
-			when(std.types.isSafeDefaultInitializable<{T}>()){
-				@comptimeError("Must be safe default initializable");
-			}else{
-				@comptimeError("Must be default initializable");
-			}
-		}
-
-		when(std.types.isTriviallyDefaultInitializable<{T}>()){
-			return unsafe{std.bitCast<{[T:*mut]}>(new_alloc)};
-			
-		}else{
-			unsafe{
-				for(new_alloc) [_; elem: std.ManualLifetime<{T}> mut] {
-					elem.getUninit().* = new T();
-				}
-
-				return std.bitCast<{[T:*mut]}>(new_alloc);
-			}
-			
-		}
-	}
-
-
-	func dealloc = (this mut, ptr: $T*mut) #ct -> Void {
-		when(std.types.isTriviallyDeletable<{T}>() == false){
-			unsafe{ delete ptr.*; }
-		}
-
-		this.allocator_impl.dealloc(std.asBuffer(ptr), std.types.numAlignBytes<{T}>());
-	}
-
-	func dealloc = (this mut, buffer: [$T:*mut]) #ct -> Void {
-		when(std.types.isTriviallyDeletable<{T}>() == false){
-			for(buffer) [_; item: T mut] {
-				unsafe{
-					delete item;
-				}
-			}
-		}
-
-		unsafe{
-			this.allocator_impl.dealloc(
-				new [Byte:*](std.bitCast<{Byte*}>(buffer.data()), buffer.size() * std.types.numBytes<{T}>()),
-				std.types.numAlignBytes<{T}>()
-			);
-		}
-	}
-
-
-	func deallocWithoutDelete = (this mut, ptr: $T*) #unsafe #ct -> Void {
-		this.allocator_impl.dealloc(std.asBuffer(ptr), std.types.numAlignBytes<{T}>());
-	}
-
-	func deallocWithoutDelete = (this mut, ptr: $T*uninit) #unsafe #ct -> Void {
-		this.allocator_impl.dealloc(std.asBuffer(std.bitCast<{T*}>(ptr)), std.types.numAlignBytes<{T}>());
-	}
-
-	func deallocWithoutDelete = (this mut, buffer: [$T:*mut]) #unsafe #ct -> Void {
-		this.allocator_impl.dealloc(
-			new [Byte:*](std.bitCast<{Byte*}>(buffer.data()), buffer.size() * std.types.numBytes<{T}>()),
-			std.types.numAlignBytes<{T}>()
-		);
-	}
-
-
-	func allocResize = (this, buffer: [$Ptr:*], new_size: USize) #ct -> Void <Void> {
-		unsafe{
-			const byte_buffer = new [Byte:*](std.bitCast<{Byte*}>(buffer.data()), buffer.size());
-			try this.allocator_impl.allocResize(byte_buffer, std.types.numAlignBytes<{Ptr}>(), new_size) else {
-				error;
-			};
-		}
-	}
-
-	func allocResize = (this, ptr: $Ptr*, new_size: USize) #ct -> Void <Void> {
-		this.allocResize(new [Ptr:*](copy ptr, 1), std.types.numAlignBytes<{Ptr}>(), new_size);
-	}
-
-
-
-	impl std.mem.IAllocatorCT {
-		alloc = (this mut, size: USize, alignment: UI32) #ct -> [Byte:*mut] <Void> {
-			return try this.allocator_impl.alloc(size, alignment) else { error; };
-		},
-
-		allocResize = (this mut, buffer: [Byte:*], alignment: UI32, new_size: USize) #ct -> Void <Void> {
-			try this.allocator_impl.allocResize(buffer, alignment, new_size) else { error; };
-		},
-
-		dealloc = (this mut, buffer: [Byte:*], alignment: UI32) #ct -> Void {
-			this.allocator_impl.dealloc(buffer, alignment);
-		},
-	}
-
-
-
-	//////////////////////////////////////////////////////////////////////
-	// private
-
-	var allocator_impl: impl*mut(TargetAllocatorCTType:std.mem.IAllocatorCT) #private;
+	var allocator_impl: impl*mut(TargetAllocatorType:AllocatorImpl) #private;
 }

@@ -21,13 +21,16 @@ type IAllocatorCT = alias iallocator.IAllocatorCT;
 
 
 def allocator #private = @import("./allocator.pthr");
-type Allocator   = alias allocator.Allocator;
+type Allocator   = alias
+	<{TargetAllocatorType: Type}> #distinct allocator.AllocatorBase<{TargetAllocatorType, true, true}>;
 type PmAllocator = alias Allocator<{impl(*mut:IAllocator)}>;
 
-type AllocatorRT   = alias allocator.AllocatorRT;
+type AllocatorRT   = alias
+	<{TargetAllocatorType: Type}> #distinct allocator.AllocatorBase<{TargetAllocatorType, false, true}>;
 type PmAllocatorRT = alias AllocatorRT<{impl(*mut:IAllocatorRT)}>;
 
-type AllocatorCT   = alias allocator.AllocatorCT;
+type AllocatorCT   = alias
+	<{TargetAllocatorType: Type}> #distinct allocator.AllocatorBase<{TargetAllocatorType, true, false}>;
 type PmAllocatorCT = alias AllocatorCT<{impl(*mut:IAllocatorCT)}>;
 
 
