@@ -35,7 +35,7 @@ type PathRefImpl = struct <{Character: Type}> {
 				str.size() + 1, new std.mem.Allocator<{std.heap.ComptimeAllocator}>(comptime_allocator)
 			) else { unreachable; };
 
-			for(std.rangeFor(str.size())) [_; i: USize] {
+			for(std.rangeFor(str.size())) [i: USize] {
 				str_buffer.appendNoRealloc().* = str[i].* as Character;
 			}
 
@@ -92,7 +92,7 @@ type PathRefImpl = struct <{Character: Type}> {
 				&& std.fs.isPathSeparator(this.str[1].*)
 				&& std.fs.isPathSeparator(this.str[2].*) == false
 			){
-			    for(std.rangeFor(3 as USize, this.str.size() - 1)) [_; i: USize] {
+			    for(std.rangeFor(3 as USize, this.str.size() - 1)) [i: USize] {
 			    	if(std.fs.isPathSeparator(this.str[i].*)){
 			    		return this.str.subarray(0, i);
 			    	}
@@ -112,7 +112,7 @@ type PathRefImpl = struct <{Character: Type}> {
 
 		if(root_name.size() == 0){ return new StrType(); }
 
-		for(std.rangeFor(root_name.size(), this.str.size() - 1)) [_; i: USize] {
+		for(std.rangeFor(root_name.size(), this.str.size() - 1)) [i: USize] {
 			if(std.fs.isPathSeparator(this.str[i].*)){
 				return this.str.subarray(0, i + 1);
 			}
@@ -126,7 +126,7 @@ type PathRefImpl = struct <{Character: Type}> {
 
 		if(root_name.size() == 0){ return new StrType(); }
 
-		for(std.rangeFor(root_name.size(), this.str.size() - 1)) [_; i: USize] {
+		for(std.rangeFor(root_name.size(), this.str.size() - 1)) [i: USize] {
 			if(std.fs.isPathSeparator(this.str[i].*)){
 				return this.str.subarray(root_name.size(), i - root_name.size() + 1);
 			}
@@ -147,7 +147,7 @@ type PathRefImpl = struct <{Character: Type}> {
 
 
 	func parentDirectorySubStr = (this) -> StrType {
-		for(std.reverseRangeFor(this.str.size() - 1)) [_; i: USize] {
+		for(std.reverseRangeFor(this.str.size() - 1)) [i: USize] {
 			if(this.str[i].* == '/' as Character || this.str[i].* == '\\' as Character){
 				return this.str.subarray(0, i);
 			}
@@ -157,7 +157,7 @@ type PathRefImpl = struct <{Character: Type}> {
 	}
 
 	func fileName = (this) -> StrType {
-		for(std.reverseRangeFor(this.str.size() - 1)) [_; i: USize] {
+		for(std.reverseRangeFor(this.str.size() - 1)) [i: USize] {
 			if(this.str[i].* == '/' as Character || this.str[i].* == '\\' as Character){
 				return this.str.subarray(i + 1, this.str.size() - i - 1);
 			}
@@ -169,7 +169,7 @@ type PathRefImpl = struct <{Character: Type}> {
 	func stem = (this) -> StrType {
 		var period_index: USize? = null;
 
-		for(std.reverseRangeFor(this.str.size() - 1)) [_; i: USize] {
+		for(std.reverseRangeFor(this.str.size() - 1)) [i: USize] {
 			if(this.str[i].* == '/' as Character || this.str[i].* == '\\' as Character){
 				if(period_index == null){
 					return new StrType();
@@ -187,7 +187,7 @@ type PathRefImpl = struct <{Character: Type}> {
 	}
 
 	func extension = (this) -> StrType {
-		for(std.reverseRangeFor(this.str.size() - 1)) [_; i: USize] {
+		for(std.reverseRangeFor(this.str.size() - 1)) [i: USize] {
 			if(this.str[i].* == '.' as Character){
 				return this.str.subarray(i + 1, this.str.size() - i - 1);
 			}

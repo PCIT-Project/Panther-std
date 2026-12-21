@@ -456,7 +456,7 @@ type FmtString = struct {
 
 	func write = (this, writer: std.Writer<{$$}> mut, args: $$...) -> Void {
 		var index: USize = 0;
-		for(args) [_; arg: $$] #unroll {
+		for(args) [arg: $$] #unroll {
 			while(index < this.parts.size() && this.parts[index].* == std.fmt.FmtString.Part.str){
 				std.fmt.write(writer, this.parts[index].str);
 				index += 1;

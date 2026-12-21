@@ -48,7 +48,7 @@ func makeComptimeBuffer = alias buffers.makeComptimeBuffer;
 func equals = (lhs: [$T:*], rhs: [T:*]) -> Bool {
 	if(lhs.size() != rhs.size()){ return false; }
 
-	for(lhs, rhs) [_; lhs_value: T, rhs_value: T] {
+	for(lhs, rhs) [lhs_value: T, rhs_value: T] {
 		if(lhs_value != rhs_value){ return false; }
 	}
 
@@ -58,7 +58,7 @@ func equals = (lhs: [$T:*], rhs: [T:*]) -> Bool {
 func equals = (lhs: [$T:*;$TERMINATOR], rhs: [T:*;TERMINATOR]) -> Bool {
 	if(lhs.size() != rhs.size()){ return false; }
 
-	for(lhs, rhs) [_; lhs_value: T, rhs_value: T] {
+	for(lhs, rhs) [lhs_value: T, rhs_value: T] {
 		if(lhs_value != rhs_value){ return false; }
 	}
 
@@ -68,7 +68,7 @@ func equals = (lhs: [$T:*;$TERMINATOR], rhs: [T:*;TERMINATOR]) -> Bool {
 
 // TODO(FUTURE): optimize
 func memset = (buffer: [Byte:*mut], byte_value: Byte) -> Void {
-	for(buffer) [_; byte: Byte mut] {
+	for(buffer) [byte: Byte mut] {
 		byte = copy byte_value;
 	}
 }
@@ -87,7 +87,7 @@ func trivialDefaultInitZero = <{T: Type}> () -> (output: T) {
 
 // TODO(FUTURE): optimize
 func findIndexOfValue = (buffer: [$T:*], value_to_find: T) -> USize? {
-	for(buffer) [i: USize; elem: T] {
+	for(buffer, std.rangeFor(buffer.size())) [elem: T, i: USize] {
 		if(elem == value_to_find){
 			return copy i;
 		}
@@ -96,7 +96,7 @@ func findIndexOfValue = (buffer: [$T:*], value_to_find: T) -> USize? {
 	return null;
 }
 func findIndexOfValue = (buffer: [$T:*;$$], value_to_find: T) -> USize? {
-	for(buffer) [i: USize; elem: T] {
+	for(buffer, std.rangeFor(buffer.size())) [elem: T, i: USize] {
 		if(elem == value_to_find){
 			return copy i;
 		}

@@ -29,7 +29,7 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 		func delete = (this mut)
 			#ct(std.types.isRuntimeDeletable<{KV}>() == false) #rt(std.types.isComptimeDeletable<{KV}>() == false)
 		-> Void {
-			for(this.buffer) [_; item: KV? mut] {
+			for(this.buffer) [item: KV? mut] {
 				item = null;
 			}
 		}
@@ -334,7 +334,7 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 	func clear = (this mut)
 		#ct(std.types.isRuntimeDeletable<{KV}>() == false) #rt(std.types.isComptimeDeletable<{KV}>() == false)
 	-> Void {
-		for(this.buffer) [_; item: KV? mut] {
+		for(this.buffer) [item: KV? mut] {
 			item = null;
 		}
 		this.current_size = 0;
@@ -556,7 +556,7 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 
 		try this.allocate(allocator) else { error; };
 
-		for(old_buffer) [_; item: KV? mut] {
+		for(old_buffer) [item: KV? mut] {
 			if(item == null){ continue; }
 
 			unsafe{

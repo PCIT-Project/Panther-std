@@ -178,7 +178,7 @@ type GeneralArenaAllocator = struct {
 
 
 	func deallocAll = (this mut) -> Void {
-		for(this.buckets) [_; bucket: Bucket mut] {
+		for(this.buckets) [bucket: Bucket mut] {
 			var target_pages_with_freed_space_node: Bucket.PagesWithFreedSpaceNode*? = copy bucket.pages_with_free_space;
 			while(target_pages_with_freed_space_node != null){
 				const current_target: Bucket.PagesWithFreedSpaceNode* = copy target_pages_with_freed_space_node.?;

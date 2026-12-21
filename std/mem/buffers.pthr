@@ -62,7 +62,7 @@ func copy_buffer_impl = (dst: [$T:*mut], src: [T:*])
 		}
 
 	}else{
-		for(dst, src) [_; dst_value: T mut, src_value: T] {
+		for(dst, src) [dst_value: T mut, src_value: T] {
 			dst_value = copy src_value;
 		}
 	}
@@ -114,7 +114,7 @@ func move_buffer_impl = (dst: [$T:*mut], src: [T:*mut])
 		}
 
 	}else{
-		for(dst, src) [_; dst_value: T mut, src_value: T mut] {
+		for(dst, src) [dst_value: T mut, src_value: T mut] {
 			unsafe{
 				dst_value = move src_value;
 			}
@@ -140,7 +140,7 @@ func makeComptimeBuffer = (buffer: [$T:*]) #ct -> [T:*] {
 func mem_copy = (dst: [Byte:*mut], src: [Byte:*]) #private -> Void {
 	// TODO(PERF): better than just naive approach
 
-	for(dst, src) [_; dst_value: Byte mut, src_value: Byte] {
+	for(dst, src) [dst_value: Byte mut, src_value: Byte] {
 		dst_value = copy src_value;
 	}
 }

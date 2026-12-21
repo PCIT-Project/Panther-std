@@ -24,7 +24,7 @@ when switch(@config.platform){
 				unreachable;
 			};
 
-			for(cpu_set as [UInt:*]) [_; bitfield: UInt] {
+			for(cpu_set as [UInt:*]) [bitfield: UInt] {
 				num += std.popCount(bitfield) as UI32;
 			}
 

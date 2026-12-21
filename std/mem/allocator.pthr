@@ -103,7 +103,7 @@ type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool}>
 			
 		}else{
 			unsafe{
-				for(new_alloc) [_; elem: std.ManualLifetime<{T}> mut] {
+				for(new_alloc) [elem: std.ManualLifetime<{T}> mut] {
 					elem.getUninit().* = new T();
 				}
 
@@ -137,7 +137,7 @@ type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool}>
 		#rt(CT == false || std.types.isComptimeDeletable<{T}>() == false)
 	-> Void {
 		when(std.types.isTriviallyDeletable<{T}>() == false){
-			for(buffer) [_; item: T mut] {
+			for(buffer) [item: T mut] {
 				unsafe{ delete item; }
 			}
 		}

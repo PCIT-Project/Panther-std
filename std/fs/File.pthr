@@ -146,7 +146,7 @@ type File = struct {
 							++ "such as having prefix `\\??\\`"
 					);
 					
-					for(path.str) [_; character: CWChar] {
+					for(path.str) [character: CWChar] {
 						std.debug.assert(
 							character != '/' as CWChar,
 							"`std.fs.File.open` - path must have platform preferred separators"
@@ -273,7 +273,7 @@ type File = struct {
 							++ "such as having prefix `\\??\\`"
 					);
 					
-					for(path.str) [_; character: CWChar] {
+					for(path.str) [character: CWChar] {
 						std.debug.assert(
 							character != '/' as CWChar,
 							"`std.fs.File.open` - path must have platform preferred separators"
@@ -408,7 +408,7 @@ type File = struct {
 							++ "such as having prefix `\\??\\`"
 					);
 					
-					for(path.str) [_; character: CWChar] {
+					for(path.str) [character: CWChar] {
 						std.debug.assert(
 							character != '/' as CWChar,
 							"`std.fs.File.create` - path must have platform preferred separators"

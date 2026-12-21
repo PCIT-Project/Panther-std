@@ -58,7 +58,7 @@ func derive_secret = (seed: UI64) #private -> (output: [Byte:192]) {
 	output = copy default_secret;
 
 	var output_64 = new [UI64:*mut(24)](unsafe{std.bitCast<{UI64*mut}>(output.data())});
-	for(std.rangeFor(12 as USize)) [_; i: USize] {
+	for(std.rangeFor(12 as USize)) [i: USize] {
 		output_64[i*2].* +%= seed;
 		output_64[i*2 + 1].* -%= seed;
 	}
@@ -191,7 +191,7 @@ func xxh3Hash64_17to128 = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #priva
 
 	var acc: UI64 = input.size() as UI64 *% PRIME64_1;
 
-	for(std.reverseRangeFor(((input.size() - 1) >> 5) + 1)) [_; i: USize] {
+	for(std.reverseRangeFor(((input.size() - 1) >> 5) + 1)) [i: USize] {
 		const offset_start: USize = i * 16;
 		const offset_end: USize = input.size() - offset_start - 16;
 		acc +%= mix_step(new [Byte:*(16)](input[offset_start]), i*32, seed, secret);
@@ -207,12 +207,12 @@ func xxh3Hash64_129to240 = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #priv
 
 	var acc: UI64 = input.size() as UI64 *% PRIME64_1;
 
-	for(std.rangeFor(8 as USize)) [_; i: USize] {
+	for(std.rangeFor(8 as USize)) [i: USize] {
 		acc +%= mix_step(new [Byte:*(16)](input[i*16]), i*16, seed, secret);
 	}
 	acc = avalanche(acc);
 
-	for(std.rangeFor(8 as USize, input.size() >> 4)) [_; i: USize] {
+	for(std.rangeFor(8 as USize, input.size() >> 4)) [i: USize] {
 		acc +%= mix_step(new [Byte:*(16)](input[i*16]), (i-8)*16 + 3, seed, secret);
 	}
 	acc +%= mix_step(new [Byte:*(16)](input[input.size()-16]), 119, seed, secret);
@@ -242,7 +242,7 @@ func xxh3Hash64_large = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #private
 	func accumulate = (stripe: [UI64:*(8)], secret_offset: USize, _secret: [Byte:*], _acc: [UI64:8] mut) -> Void {
 		const secret_words: [UI64:*(8)] = unsafe{subarray_as_UI64<{8}>(_secret[secret_offset])};
 
-		for(std.rangeFor<{USize}>(8)) [_; i: USize] {
+		for(std.rangeFor<{USize}>(8)) [i: USize] {
 			const value = stripe[i].* ^ secret_words[i].*;
 			_acc[i ^ 1].* +%= stripe[i].*;
 			_acc[i].* = _acc[i].* +% (lower_half(value) as UI64 * upper_half(value) as UI64);
@@ -253,13 +253,13 @@ func xxh3Hash64_large = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #private
 	//////////////////
 	// rounds
 
-	for(std.rangeFor<{USize}>(num_blocks)) [_; block_i: USize] {
+	for(std.rangeFor<{USize}>(num_blocks)) [block_i: USize] {
 		//////////////////
 		// round accumulate
 
 		const block = new [Byte:*](input[block_i*block_size], copy block_size);
 
-		for(std.rangeFor<{UI64}>(stripes_per_block as UI64)) [_; stripe_i: UI64] {
+		for(std.rangeFor<{UI64}>(stripes_per_block as UI64)) [stripe_i: UI64] {
 			const stripe: [UI64:*(8)] = unsafe{subarray_as_UI64<{8}>(block[stripe_i as USize*STRIPE_LENGTH])};
 			accumulate(stripe, (block_i*8) as USize, secret, acc);
 		}
@@ -270,7 +270,7 @@ func xxh3Hash64_large = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #private
 
 
 		const secret_words: [UI64:*(8)] = unsafe{subarray_as_UI64<{8}>(secret[secret.size()-STRIPE_LENGTH])};
-		for(std.rangeFor<{USize}>(acc.size())) [_; i: USize] {
+		for(std.rangeFor<{USize}>(acc.size())) [i: USize] {
 			acc[i].* ^= (acc[i].* >> 47);
 			acc[i].* ^= secret_words[i].*;
 			acc[i].* *%= PRIME32_1;
@@ -283,7 +283,7 @@ func xxh3Hash64_large = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #private
 
 	{
 		const num_full_stripes = (input.size() - 1) / STRIPE_LENGTH;
-		for(std.rangeFor<{USize}>(num_full_stripes)) [_; n: USize] {
+		for(std.rangeFor<{USize}>(num_full_stripes)) [n: USize] {
 			const stripe: [UI64:*(8)] = unsafe{subarray_as_UI64<{8}>(input[num_blocks*block_size + n*STRIPE_LENGTH])};
 			accumulate(stripe, n*8, secret, acc);
 		}
@@ -305,7 +305,7 @@ func xxh3Hash64_large = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #private
 
 		var result: UI64 = input.size() as UI64 *% PRIME64_1;
 
-		for(std.rangeFor<{USize}>(4)) [_; i: USize] {
+		for(std.rangeFor<{USize}>(4)) [i: USize] {
 			const mul_result: UI128 = (acc[i*2].* ^ secret_words[i*2].*) as UI128
 				*% (acc[i*2+1].* ^ secret_words[i*2+1].*) as UI128;
 
