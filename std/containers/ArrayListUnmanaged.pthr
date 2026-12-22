@@ -203,7 +203,7 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 					return;
 				};
 
-				this.buffer = new [std.ManualLifetime<{T}>:*mut](copy this.buffer.data().?, copy new_size);
+				this.buffer = new [std.ManualLifetime<{T}>:*mut](this.buffer.data(), copy new_size);
 			}
 
 			func reserve = (this mut, new_size: USize, allocator: std.mem.Allocator<{$$}> mut)
@@ -271,7 +271,7 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 					return;
 				};
 
-				this.buffer = new [std.ManualLifetime<{T}>:*mut](copy this.buffer.data().?, this.size());
+				this.buffer = new [std.ManualLifetime<{T}>:*mut](this.buffer.data(), this.size());
 			}
 
 			
@@ -461,11 +461,11 @@ type ArrayListUnmanaged = struct <{T: Type}> {
 
 	func as = (this) #implicit -> [T:*] {
 		if(this.isEmpty()){ return new [T:*](); }
-		unsafe{ return new [T:*](this.buffer.data().?.get(), this.size()); }
+		unsafe{ return new [T:*](this.buffer.data().get(), this.size()); }
 	}
 	func as = (this mut) #implicit -> [T:*mut] {
 		if(this.isEmpty()){ return new [T:*mut](); }
-		unsafe{ return new [T:*mut](this.buffer.data().?.get(), this.size()); }
+		unsafe{ return new [T:*mut](this.buffer.data().get(), this.size()); }
 	}
 
 

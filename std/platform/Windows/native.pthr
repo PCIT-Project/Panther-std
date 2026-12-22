@@ -57,7 +57,7 @@ type UNICODE_STRING = struct #ordered {
 		return new UNICODE_STRING{
 			Length        = (str.size() * std.types.numBytes<{CWChar}>()) as USHORT,
 			MaximumLength = ((str.size() + 1) * std.types.numBytes<{CWChar}>()) as USHORT,
-			Buffer        = copy str.data().?,
+			Buffer        = str.data(),
 		};
 	}
 
@@ -67,7 +67,7 @@ type UNICODE_STRING = struct #ordered {
 			return new UNICODE_STRING{
 				Length        = (str.size() * std.types.numBytes<{CWChar}>()) as USHORT,
 				MaximumLength = ((str.size() + 1) * std.types.numBytes<{CWChar}>()) as USHORT,
-				Buffer        = std.bitCast<{PWSTR}>(copy str.data().?),
+				Buffer        = std.bitCast<{PWSTR}>(str.data()),
 			};
 		}
 	}
@@ -84,7 +84,7 @@ type STRING = struct #ordered {
 		return new STRING{
 			Length        = str.size() as USHORT,
 			MaximumLength = (str.size() + 1) as USHORT,
-			Buffer        = copy str.data().?,
+			Buffer        = str.data(),
 		};
 	}
 }

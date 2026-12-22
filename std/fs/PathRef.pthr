@@ -43,7 +43,7 @@ type PathRefImpl = struct <{Character: Type}> {
 
 			const comptime_buffer: [Character:*] = std.mem.makeComptimeBuffer(str_buffer as [Character:*]);
 
-			output.str = new StrType(copy comptime_buffer.data().?, str.size());
+			output.str = new StrType(comptime_buffer.data(), str.size());
 
 			return...;
 		}
@@ -171,11 +171,12 @@ type PathRefImpl = struct <{Character: Type}> {
 
 		for(std.reverseRangeFor(this.str.size() - 1)) [i: USize] {
 			if(this.str[i].* == '/' as Character || this.str[i].* == '\\' as Character){
-				if(period_index == null){
+				if(period_index) [period_index_unwrap] {
+					return this.str.subarray(i + 1, period_index_unwrap - i - 1);
+					
+				}else{
 					return new StrType();
 				}
-
-				return this.str.subarray(i + 1, period_index.? - i - 1);
 			}
 
 			if(this.str[i].* == '.' as Character){

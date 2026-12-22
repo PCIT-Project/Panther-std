@@ -499,5 +499,5 @@ func isDebuggerPresent = () #rt -> Bool {
 
 func outputDebugStringA = (string: [Char:*;'\0']) #rt -> Void {
 	if(string.size() == 0){ return; }
-	native.OutputDebugStringA(string.data().?);
+	native.OutputDebugStringA(string.data());
 }

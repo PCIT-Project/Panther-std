@@ -177,7 +177,7 @@ func xxh3Hash64_9to16 = (input: [Byte:*], seed: UI64, secret: [Byte:*]) #private
 // medium
 
 func mix_step = (data: [Byte:*(16)], secret_offset: USize, seed: UI64, secret: [Byte:*]) #private -> UI64 {
-	const data_words: [UI64:*(2)] = unsafe{subarray_as_UI64<{2}>(data.data().?)};
+	const data_words: [UI64:*(2)] = unsafe{subarray_as_UI64<{2}>(data.data())};
 	const secret_words: [UI64:*(2)] = unsafe{subarray_as_UI64<{2}>(secret[secret_offset])};
 
 	const mul_result = (data_words[0].* ^ (secret_words[0].* +% seed)) as UI128

@@ -37,7 +37,7 @@ type BufferedWriter = struct <{TargetWriter: Type}> {
 
 
 	func flush = (this mut) -> Void {
-		this.writer_backend.write(new [Char:*](copy this.buffer.data().?, copy this.buffer_index));
+		this.writer_backend.write(new [Char:*](this.buffer.data(), copy this.buffer_index));
 		this.buffer_index = 0;
 	}
 

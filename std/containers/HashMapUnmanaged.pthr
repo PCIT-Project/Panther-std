@@ -156,11 +156,13 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 
 		var index: USize = this.key_to_target_index(key);
 		while(true){
-			if(this.buffer[index].* == null){
-				this.buffer[index].* = new KV{key = forward key, value = forward value};
-				return &this.buffer[index].*.?.value;
+			const target_kv: KV?*mut = this.buffer[index];
 
-			}else if(this.buffer[index].*.?.key == key){
+			if(target_kv.* == null){
+				target_kv.* = new KV{key = forward key, value = forward value};
+				return &target_kv.*.?.value;
+
+			}else if(target_kv.*.?.key == key){
 				error InsertError.DUPLICATE_KEY;
 			}
 
@@ -176,11 +178,13 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 
 		var index: USize = this.key_to_target_index(key);
 		while(true){
-			if(this.buffer[index].* == null){
-				this.buffer[index].* = new KV{key = forward key, value = forward value};
-				return &this.buffer[index].*.?.value;
+			const target_kv: KV?*mut = this.buffer[index];
 
-			}else if(this.buffer[index].*.?.key == key){
+			if(target_kv.* == null){
+				target_kv.* = new KV{key = forward key, value = forward value};
+				return &target_kv.*.?.value;
+
+			}else if(target_kv.*.?.key == key){
 				error;
 			}
 
@@ -206,16 +210,18 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 
 		var index: USize = this.key_to_target_index(key);
 		while(true){
-			if(this.buffer[index].* == null){
-				this.buffer[index].* = new KV{key = forward key, value = forward value};
+			const target_kv: KV?*mut = this.buffer[index];
+
+			if(target_kv.* == null){
+				target_kv.* = new KV{key = forward key, value = forward value};
 
 				old = null;
-				current = &this.buffer[index].*.?.value;
+				current = &target_kv.*.?.value;
 				return...;
 
-			}else if(this.buffer[index].*.?.key == key){
-				old = std.exchange(this.buffer[index].*.?.value, forward value);
-				current = &this.buffer[index].*.?.value;
+			}else if(target_kv.*.?.key == key){
+				old = std.exchange(target_kv.*.?.value, forward value);
+				current = &target_kv.*.?.value;
 				return...;
 			}
 
@@ -234,16 +240,18 @@ type HashMapUnmanaged = struct <{Key: Type, Value: Type, Hasher: Type = std.hash
 
 		var index: USize = this.key_to_target_index(key);
 		while(true){
-			if(this.buffer[index].* == null){
-				this.buffer[index].* = new KV{key = forward key, value = forward value};
+			const target_kv: KV?*mut = this.buffer[index];
+
+			if(target_kv.* == null){
+				target_kv.* = new KV{key = forward key, value = forward value};
 
 				old = null;
-				current = &this.buffer[index].*.?.value;
+				current = &target_kv.*.?.value;
 				return...;
 
-			}else if(this.buffer[index].*.?.key == key){
-				old = std.exchange(this.buffer[index].*.?.value, forward value);
-				current = &this.buffer[index].*.?.value;
+			}else if(target_kv.*.?.key == key){
+				old = std.exchange(target_kv.*.?.value, forward value);
+				current = &target_kv.*.?.value;
 				return...;
 			}
 

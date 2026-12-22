@@ -1,6 +1,12 @@
 # Change Log
 
 <!---------------------------------->
+<a name="v0.0.89.0"></a>
+## v0.0.89.0
+- Updated to reflect updates in [PCIT-CPP v0.0.454.0](https://github.com/PCIT-Project/PCIT-CPP/blob/main/CHANGELOG.md#v0.0.454.0)
+
+
+<!---------------------------------->
 <a name="v0.0.88.0"></a>
 ## v0.0.88.0
 - Updated to reflect updates in [PCIT-CPP v0.0.452.0](https://github.com/PCIT-Project/PCIT-CPP/blob/main/CHANGELOG.md#v0.0.452.0)
