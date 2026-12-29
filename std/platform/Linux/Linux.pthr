@@ -38,7 +38,6 @@ type Dirent64 = struct #ordered {
 
 
 	
-// TODO(NOW): UInt, #distinct
 type CpuSet = alias #distinct [UInt:128/std.types.numBytes<{UInt}>()]; // cpu_set_t
 
 

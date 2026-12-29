@@ -1,6 +1,16 @@
 # Change Log
 
 <!---------------------------------->
+<a name="v0.0.90.0"></a>
+## v0.0.90.0
+- Added `mem.IArenaAllocator`, `mem.IArenaAllocatorRT`, and `mem.IArenaAllocatorCT`
+- Added `mem.ArenaAllocator`, `mem.ArenaAllocatorRT`, and `mem.ArenaAllocatorCT`
+- Added `mem.PmArenaAllocator`, `mem.PmArenaAllocatorRT`, and `mem.PmArenaAllocatorCT`
+- Added `heap.GeneralArenaAllocator.anyAllocated`
+- Fixed `heap.GeneralArenaAllocator.deallocAll` so it's no longer destructive
+
+
+<!---------------------------------->
 <a name="v0.0.89.0"></a>
 ## v0.0.89.0
 - Updated to reflect updates in [PCIT-CPP v0.0.454.0](https://github.com/PCIT-Project/PCIT-CPP/blob/main/CHANGELOG.md#v0.0.454.0)

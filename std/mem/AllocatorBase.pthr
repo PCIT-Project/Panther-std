@@ -12,22 +12,29 @@
 def std #private = @import("std");
 
 
-
-//////////////////////////////////////////////////////////////////////
-// Allocator
-
-
-type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool}>
+type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool, IS_ARENA: Bool}>
 	#comptimeAssert(CT || RT, "Must be CT || RT")
 {
 	when(CT){
 		when(RT){
-			type AllocatorImpl = alias std.mem.IAllocator;
+			when(IS_ARENA){
+				type AllocatorImpl = alias std.mem.IArenaAllocator;
+			}else{
+				type AllocatorImpl = alias std.mem.IAllocator;
+			}
 		}else{
-			type AllocatorImpl = alias std.mem.IAllocatorCT;
+			when(IS_ARENA){
+				type AllocatorImpl = alias std.mem.IArenaAllocatorCT;
+			}else{
+				type AllocatorImpl = alias std.mem.IAllocatorCT;
+			}
 		}
 	}else{
-		type AllocatorImpl = alias std.mem.IAllocatorRT;
+		when(IS_ARENA){
+			type AllocatorImpl = alias std.mem.IArenaAllocatorRT;
+		}else{
+			type AllocatorImpl = alias std.mem.IAllocatorRT;
+		}
 	}
 
 
@@ -188,28 +195,102 @@ type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool}>
 	}
 
 
+	when(IS_ARENA){
+		func as = (this mut) #ct(RT == false) #rt(CT == false) -> AsNonArenaType<{AsTargetAllocatorType}> {
+			return new AsNonArenaType<{AsTargetAllocatorType}>(this.allocator_impl.allocator);
+		}
+
+		impl AllocatorImpl {
+			allocator = impl AsNonArenaInterface {
+				alloc = (this mut, size: USize, alignment: UI32) #ct(RT == false) #rt(CT == false)
+				-> [Byte:*mut] <Void> {
+					return try this.allocator_impl.allocator.alloc(size, alignment) else { error; };
+				},
+
+				allocResize = (this mut, buffer: [Byte:*], alignment: UI32, new_size: USize)
+					#ct(RT == false) #rt(CT == false)
+				-> Void <Void> {
+					try this.allocator_impl.allocator.allocResize(buffer, alignment, new_size) else { error; };
+				},
+
+				dealloc = (this mut, buffer: [Byte:*], alignment: UI32) #ct(RT == false) #rt(CT == false) -> Void {
+					this.allocator_impl.allocator.dealloc(buffer, alignment);
+				},
+			},
+
+			deallocAll = (this mut) #ct(RT == false) #rt(CT == false) -> Void {
+				this.allocator_impl.deallocAll();
+			}
+		}
 
 
+		func deallocAll = (this mut) #ct(RT == false) #rt(CT == false) -> Void {
+			this.allocator_impl.deallocAll();
+		}
 
-	impl AllocatorImpl {
-		alloc = (this mut, size: USize, alignment: UI32) #ct(RT == false) #rt(CT == false) -> [Byte:*mut] <Void> {
-			return try this.allocator_impl.alloc(size, alignment) else { error; };
-		},
 
-		allocResize = (this mut, buffer: [Byte:*], alignment: UI32, new_size: USize) #ct(RT == false) #rt(CT == false)
-		-> Void <Void> {
-			try this.allocator_impl.allocResize(buffer, alignment, new_size) else { error; };
-		},
+	}else{
+		impl AllocatorImpl {
+			alloc = (this mut, size: USize, alignment: UI32) #ct(RT == false) #rt(CT == false) -> [Byte:*mut] <Void> {
+				return try this.allocator_impl.alloc(size, alignment) else { error; };
+			},
 
-		dealloc = (this mut, buffer: [Byte:*], alignment: UI32) #ct(RT == false) #rt(CT == false) -> Void {
-			this.allocator_impl.dealloc(buffer, alignment);
-		},
+			allocResize = (this mut, buffer: [Byte:*], alignment: UI32, new_size: USize)
+				#ct(RT == false) #rt(CT == false)
+			-> Void <Void> {
+				try this.allocator_impl.allocResize(buffer, alignment, new_size) else { error; };
+			},
+
+			dealloc = (this mut, buffer: [Byte:*], alignment: UI32) #ct(RT == false) #rt(CT == false) -> Void {
+				this.allocator_impl.dealloc(buffer, alignment);
+			},
+		}
 	}
+
 
 
 
 	//////////////////////////////////////////////////////////////////////
 	// private
+
+	when(IS_ARENA){
+		def IS_IMPL_POLY: Bool #private =
+			std.types.id<{TargetAllocatorType}>() == std.types.id<{impl(*mut:AllocatorImpl)}>();
+
+		when(CT){
+			when(RT){
+				type AsNonArenaInterface = alias #private std.mem.IAllocator;
+				type AsNonArenaType = alias #private std.mem.Allocator;
+
+				when(IS_IMPL_POLY){
+					type AsTargetAllocatorType = alias #private impl(*mut:std.mem.IAllocator);
+				}else{
+					type AsTargetAllocatorType = alias #private TargetAllocatorType;
+				}
+
+			}else{
+				type AsNonArenaInterface = alias #private std.mem.IAllocatorCT;
+				type AsNonArenaType = alias #private std.mem.AllocatorCT;
+
+				when(IS_IMPL_POLY){
+					type AsTargetAllocatorType = alias #private impl(*mut:std.mem.IAllocatorCT);
+				}else{
+					type AsTargetAllocatorType = alias #private TargetAllocatorType;
+				}
+
+			}
+		}else{
+			type AsNonArenaInterface = alias #private std.mem.IAllocatorRT;
+			type AsNonArenaType = alias #private std.mem.AllocatorRT;
+
+			when(IS_IMPL_POLY){
+				type AsTargetAllocatorType = alias #private impl(*mut:std.mem.IAllocatorRT);
+			}else{
+				type AsTargetAllocatorType = alias #private TargetAllocatorType;
+			}
+		}
+	}
+
 
 	var allocator_impl: impl*mut(TargetAllocatorType:AllocatorImpl) #private;
 }

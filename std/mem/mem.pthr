@@ -12,29 +12,54 @@
 def std #private = @import("std");
 
 
+///////////////////////////////////
+// allocator interfaces
 
 def iallocator #private = @import("./IAllocator.pthr");
+
 type IAllocator   = alias iallocator.IAllocator;
 type IAllocatorRT = alias iallocator.IAllocatorRT;
 type IAllocatorCT = alias iallocator.IAllocatorCT;
 
+type IArenaAllocator   = alias iallocator.IArenaAllocator;
+type IArenaAllocatorRT = alias iallocator.IArenaAllocatorRT;
+type IArenaAllocatorCT = alias iallocator.IArenaAllocatorCT;
 
 
-def allocator #private = @import("./allocator.pthr");
+///////////////////////////////////
+// allocator wrappers
+
+def allocator #private = @import("./AllocatorBase.pthr");
+
 type Allocator   = alias
-	<{TargetAllocatorType: Type}> #distinct allocator.AllocatorBase<{TargetAllocatorType, true, true}>;
+	<{TargetAllocatorType: Type}> #distinct allocator.AllocatorBase<{TargetAllocatorType, true, true, false}>;
 type PmAllocator = alias Allocator<{impl(*mut:IAllocator)}>;
 
 type AllocatorRT   = alias
-	<{TargetAllocatorType: Type}> #distinct allocator.AllocatorBase<{TargetAllocatorType, false, true}>;
+	<{TargetAllocatorType: Type}> #distinct allocator.AllocatorBase<{TargetAllocatorType, false, true, false}>;
 type PmAllocatorRT = alias AllocatorRT<{impl(*mut:IAllocatorRT)}>;
 
 type AllocatorCT   = alias
-	<{TargetAllocatorType: Type}> #distinct allocator.AllocatorBase<{TargetAllocatorType, true, false}>;
+	<{TargetAllocatorType: Type}> #distinct allocator.AllocatorBase<{TargetAllocatorType, true, false, false}>;
 type PmAllocatorCT = alias AllocatorCT<{impl(*mut:IAllocatorCT)}>;
 
 
+type ArenaAllocator   = alias
+	<{TargetAllocatorType: Type}> #distinct allocator.AllocatorBase<{TargetAllocatorType, true, true, true}>;
+type PmArenaAllocator = alias ArenaAllocator<{impl(*mut:IArenaAllocator)}>;
 
+type ArenaAllocatorRT   = alias
+	<{TargetAllocatorType: Type}> #distinct allocator.AllocatorBase<{TargetAllocatorType, false, true, true}>;
+type PmArenaAllocatorRT = alias ArenaAllocatorRT<{impl(*mut:IArenaAllocatorRT)}>;
+
+type ArenaAllocatorCT   = alias
+	<{TargetAllocatorType: Type}> #distinct allocator.AllocatorBase<{TargetAllocatorType, true, false, true}>;
+type PmArenaAllocatorCT = alias ArenaAllocatorCT<{impl(*mut:IArenaAllocatorCT)}>;
+
+
+
+///////////////////////////////////
+// buffers
 
 def buffers #private = @import("./buffers.pthr");
 func copyBuffer         = alias buffers.copyBuffer;

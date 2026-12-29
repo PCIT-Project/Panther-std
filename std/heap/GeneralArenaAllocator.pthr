@@ -13,13 +13,25 @@ def std #private = @import("std");
 
 
 type GeneralArenaAllocator = struct {
+	when(@options.debugContainers){
+		func delete = (this mut) -> Void {
+			std.debug.assert(
+				this.anyAllocated() == false,
+				"`std.heap.GeneralArenaAllocator.delete` - Not all allocations were deallocated"
+			);
+		}
+	}
+
 	
 	func alloc = (this mut, size: USize, alignment: UI32) -> [Byte:*mut] <Void> {
-		std.debug.assert(size != 0, "Cannot allocate a size of 0");
-		std.debug.assert(alignment > 0 && std.math.isPowOf2(alignment), "Inavlid alignment");
+		std.debug.assert(size != 0, "`std.heap.GeneralArenaAllocator.alloc` - Cannot allocate a size of 0");
+		std.debug.assert(
+			alignment > 0 && std.math.isPowOf2(alignment), "`std.heap.GeneralArenaAllocator.alloc` - Invalid alignment"
+		);
 		std.debug.assert(
 			alignment as USize <= std.heap.pageSize(),
-			"This alignment is currently unsupported by std.heap.DebugPageAllocator"
+			"`std.heap.GeneralArenaAllocator.alloc` - "
+				++ "This alignment is currently unsupported by std.heap.GeneralArenaAllocator"
 		);
 
 
@@ -179,12 +191,14 @@ type GeneralArenaAllocator = struct {
 
 	func deallocAll = (this mut) -> Void {
 		for(this.buckets) [bucket: Bucket mut] {
-			var target_pages_with_freed_space_node: Bucket.PagesWithFreedSpaceNode*? = copy bucket.pages_with_free_space;
+			var target_pages_with_freed_space_node: Bucket.PagesWithFreedSpaceNode*? =
+				copy bucket.pages_with_free_space;
 			while(target_pages_with_freed_space_node != null){
 				const current_target: Bucket.PagesWithFreedSpaceNode* = copy target_pages_with_freed_space_node.?;
 				target_pages_with_freed_space_node = copy current_target.prev_node;
 				std.heap.PageAllocator.dealloc(std.asBuffer(current_target));
 			}
+			bucket.pages_with_free_space = null;
 
 			var target_allocating_page: Bucket.Page*? = copy bucket.current_allocating_page;
 			while(target_allocating_page != null){
@@ -192,6 +206,7 @@ type GeneralArenaAllocator = struct {
 				target_allocating_page = copy current_target.header.prev_node;
 				std.heap.PageAllocator.dealloc(std.asBuffer(current_target));	
 			}
+			bucket.current_allocating_page = null;
 		}
 
 		var target_big_alloc_pages_node: BigAllocPagesNode*? = copy this.big_alloc_pages_node;
@@ -200,8 +215,17 @@ type GeneralArenaAllocator = struct {
 			target_big_alloc_pages_node = copy current_target.prev_node;
 			std.heap.PageAllocator.dealloc(std.asBuffer(current_target));	
 		}
+		this.big_alloc_pages_node = null;
 	}
-	
+
+
+	func anyAllocated = (this) -> Bool {
+		for(this.buckets) [bucket: Bucket] {
+			if(bucket.current_allocating_page != null){ return true; }
+		}
+
+		return this.big_alloc_pages_node != null;
+	}
 
 
 	impl std.mem.IAllocator {
@@ -209,12 +233,41 @@ type GeneralArenaAllocator = struct {
 		allocResize = allocResize,
 		dealloc     = dealloc,
 	}
-
-
+	impl std.mem.IAllocatorCT {
+		alloc       = alloc,
+		allocResize = allocResize,
+		dealloc     = dealloc,
+	}
 	impl std.mem.IAllocatorRT {
 		alloc       = alloc,
 		allocResize = allocResize,
 		dealloc     = dealloc,
+	}
+
+
+	impl std.mem.IArenaAllocator {
+		allocator = impl std.mem.IAllocator {
+			alloc       = alloc,
+			allocResize = allocResize,
+			dealloc     = dealloc,
+		},
+		deallocAll  = deallocAll,
+	}
+	impl std.mem.IArenaAllocatorCT {
+		allocator = impl std.mem.IAllocatorCT {
+			alloc       = alloc,
+			allocResize = allocResize,
+			dealloc     = dealloc,
+		},
+		deallocAll  = deallocAll,
+	}
+	impl std.mem.IArenaAllocatorRT {
+		allocator = impl std.mem.IAllocatorRT {
+			alloc       = alloc,
+			allocResize = allocResize,
+			dealloc     = dealloc,
+		},
+		deallocAll  = deallocAll,
 	}
 
 

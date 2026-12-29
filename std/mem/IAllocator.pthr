@@ -12,6 +12,8 @@
 def std #private = @import("std");
 
 
+///////////////////////////////////
+// IAllocator
 
 type IAllocator = interface {
 	func alloc       = (this mut, size: USize, alignment: UI32)                       -> [Byte:*mut] <Void>;
@@ -30,4 +32,27 @@ type IAllocatorCT = interface {
 	func allocResize = (this mut, buffer: [Byte:*], alignment: UI32, new_size: USize) #ct -> Void <Void>;
 	func dealloc     = (this mut, buffer: [Byte:*], alignment: UI32)                  #ct -> Void;
 }
+
+
+///////////////////////////////////
+// IArenaAllocator
+
+type IArenaAllocator = interface {
+	interface allocator = IAllocator;
+	func deallocAll     = (this mut) -> Void;
+}
+
+type IArenaAllocatorRT = interface {
+	interface allocator = IAllocatorRT;
+	func deallocAll     = (this mut) #rt -> Void;
+}
+
+type IArenaAllocatorCT = interface {
+	interface allocator = IAllocatorCT;
+	func deallocAll     = (this mut) #ct -> Void;
+}
+
+
+
+
 

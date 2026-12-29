@@ -15,11 +15,14 @@ def std #private = @import("std");
 type GeneralAllocator = struct {
 	
 	func alloc = (this mut, size: USize, alignment: UI32) -> [Byte:*mut] <Void> {
-		std.debug.assert(size != 0, "Cannot allocate a size of 0");
-		std.debug.assert(alignment > 0 && std.math.isPowOf2(alignment), "Inavlid alignment");
+		std.debug.assert(size != 0, "`std.heap.GeneralArenaAllocator.alloc` - Cannot allocate a size of 0");
+		std.debug.assert(
+			alignment > 0 && std.math.isPowOf2(alignment), "`std.heap.GeneralArenaAllocator.alloc` - Invalid alignment"
+		);
 		std.debug.assert(
 			alignment as USize <= std.heap.pageSize(),
-			"This alignment is currently unsupported by std.heap.DebugPageAllocator"
+			"`std.heap.GeneralArenaAllocator.alloc` - "
+				++ "This alignment is currently unsupported by std.heap.GeneralAllocator"
 		);
 
 
