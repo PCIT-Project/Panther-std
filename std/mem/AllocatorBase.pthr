@@ -51,7 +51,9 @@ type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool, IS_
 		def NUM_BYTES: USize = std.types.numBytes<{T}>();
 		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
 
-		const new_alloc: [Byte:*mut] = try this.allocator_impl.alloc(NUM_BYTES, NUM_BYTES_ALIGNMENT) else { error; };
+		const new_alloc: [Byte:*mut] = try this.actual_allocator_impl().alloc(NUM_BYTES, NUM_BYTES_ALIGNMENT) else {
+			error;
+		};
 
 		unsafe{
 			return std.bitCast<{T*uninit}>(new_alloc.data());
@@ -63,7 +65,9 @@ type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool, IS_
 		const num_bytes: USize = std.types.numBytes<{T}>() * num_elements;
 		def NUM_BYTES_ALIGNMENT: UI32 = std.types.numAlignBytes<{T}>();
 
-		const new_alloc: [Byte:*mut] = try this.allocator_impl.alloc(num_bytes, NUM_BYTES_ALIGNMENT) else { error; };
+		const new_alloc: [Byte:*mut] = try this.actual_allocator_impl().alloc(num_bytes, NUM_BYTES_ALIGNMENT) else {
+			error;
+		};
 
 		unsafe{
 			return new [std.ManualLifetime<{T}>:*mut](
@@ -131,7 +135,7 @@ type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool, IS_
 			unsafe{ delete ptr.*; }
 		}
 
-		this.allocator_impl.dealloc(std.asBuffer(ptr), std.types.numAlignBytes<{T}>());
+		this.actual_allocator_impl().dealloc(std.asBuffer(ptr), std.types.numAlignBytes<{T}>());
 	}
 
 	func dealloc = (this mut, ptr: $T*uninit) = delete(
@@ -150,7 +154,7 @@ type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool, IS_
 		}
 
 		unsafe{
-			this.allocator_impl.dealloc(
+			this.actual_allocator_impl().dealloc(
 				new [Byte:*](std.bitCast<{Byte*}>(buffer.data()), buffer.size() * std.types.numBytes<{T}>()),
 				std.types.numAlignBytes<{T}>()
 			);
@@ -160,19 +164,19 @@ type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool, IS_
 
 	func deallocWithoutDelete = (this mut, ptr: $T*) #unsafe #ct(RT == false) #rt(CT == false) -> Void {
 		unsafe{
-			this.allocator_impl.dealloc(std.asBuffer(ptr), std.types.numAlignBytes<{T}>());
+			this.actual_allocator_impl().dealloc(std.asBuffer(ptr), std.types.numAlignBytes<{T}>());
 		}
 	}
 
 	func deallocWithoutDelete = (this mut, ptr: $T*uninit) #unsafe #ct(RT == false) #rt(CT == false) -> Void {
 		unsafe{
-			this.allocator_impl.dealloc(std.asBuffer(std.bitCast<{T*}>(ptr), std.types.numAlignBytes<{T}>()));
+			this.actual_allocator_impl().dealloc(std.asBuffer(std.bitCast<{T*}>(ptr), std.types.numAlignBytes<{T}>()));
 		}
 	}
 
 	func deallocWithoutDelete = (this mut, buffer: [$T:*mut]) #unsafe #ct(RT == false) #rt(CT == false) -> Void {
 		unsafe{
-			this.allocator_impl.dealloc(
+			this.actual_allocator_impl().dealloc(
 				new [Byte:*](std.bitCast<{Byte*}>(buffer.data()), buffer.size() * std.types.numBytes<{T}>()),
 				std.types.numAlignBytes<{T}>()
 			);
@@ -200,24 +204,25 @@ type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool, IS_
 			return new AsNonArenaType<{AsTargetAllocatorType}>(this.allocator_impl.allocator);
 		}
 
-		impl AllocatorImpl {
-			allocator = impl AsNonArenaInterface {
-				alloc = (this mut, size: USize, alignment: UI32) #ct(RT == false) #rt(CT == false)
-				-> [Byte:*mut] <Void> {
-					return try this.allocator_impl.allocator.alloc(size, alignment) else { error; };
-				},
 
-				allocResize = (this mut, buffer: [Byte:*], alignment: UI32, new_size: USize)
-					#ct(RT == false) #rt(CT == false)
-				-> Void <Void> {
-					try this.allocator_impl.allocator.allocResize(buffer, alignment, new_size) else { error; };
-				},
-
-				dealloc = (this mut, buffer: [Byte:*], alignment: UI32) #ct(RT == false) #rt(CT == false) -> Void {
-					this.allocator_impl.allocator.dealloc(buffer, alignment);
-				},
+		impl AsNonArenaInterface {
+			alloc = (this mut, size: USize, alignment: UI32) #ct(RT == false) #rt(CT == false) -> [Byte:*mut] <Void> {
+				return try this.allocator_impl.allocator.alloc(size, alignment) else { error; };
 			},
 
+			allocResize = (this mut, buffer: [Byte:*], alignment: UI32, new_size: USize)
+				#ct(RT == false) #rt(CT == false)
+			-> Void <Void> {
+				try this.allocator_impl.allocator.allocResize(buffer, alignment, new_size) else { error; };
+			},
+
+			dealloc = (this mut, buffer: [Byte:*], alignment: UI32) #ct(RT == false) #rt(CT == false) -> Void {
+				this.allocator_impl.allocator.dealloc(buffer, alignment);
+			},
+		}
+
+
+		impl AllocatorImpl {
 			deallocAll = (this mut) #ct(RT == false) #rt(CT == false) -> Void {
 				this.allocator_impl.deallocAll();
 			}
@@ -288,6 +293,16 @@ type AllocatorBase = struct <{TargetAllocatorType: Type, CT: Bool, RT: Bool, IS_
 			}else{
 				type AsTargetAllocatorType = alias #private TargetAllocatorType;
 			}
+		}
+
+
+		func actual_allocator_impl = (this) #private -> impl*mut(AsTargetAllocatorType:AsNonArenaInterface) {
+			return copy this.allocator_impl.allocator;
+		}
+
+	}else{
+		func actual_allocator_impl = (this) #private -> impl*mut(TargetAllocatorType:AllocatorImpl) {
+			return copy this.allocator_impl;
 		}
 	}
 

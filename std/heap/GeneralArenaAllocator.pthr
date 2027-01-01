@@ -246,27 +246,12 @@ type GeneralArenaAllocator = struct {
 
 
 	impl std.mem.IArenaAllocator {
-		allocator = impl std.mem.IAllocator {
-			alloc       = alloc,
-			allocResize = allocResize,
-			dealloc     = dealloc,
-		},
 		deallocAll  = deallocAll,
 	}
 	impl std.mem.IArenaAllocatorCT {
-		allocator = impl std.mem.IAllocatorCT {
-			alloc       = alloc,
-			allocResize = allocResize,
-			dealloc     = dealloc,
-		},
 		deallocAll  = deallocAll,
 	}
 	impl std.mem.IArenaAllocatorRT {
-		allocator = impl std.mem.IAllocatorRT {
-			alloc       = alloc,
-			allocResize = allocResize,
-			dealloc     = dealloc,
-		},
 		deallocAll  = deallocAll,
 	}
 

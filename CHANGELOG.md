@@ -1,6 +1,12 @@
 # Change Log
 
 <!---------------------------------->
+<a name="v0.0.91.0"></a>
+## v0.0.91.0
+- Updated to reflect updates in [PCIT-CPP v0.0.458.0](https://github.com/PCIT-Project/PCIT-CPP/blob/main/CHANGELOG.md#v0.0.458.0)
+
+
+<!---------------------------------->
 <a name="v0.0.90.0"></a>
 ## v0.0.90.0
 - Added `mem.IArenaAllocator`, `mem.IArenaAllocatorRT`, and `mem.IArenaAllocatorCT`
